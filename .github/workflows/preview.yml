@@ -27,17 +27,20 @@ jobs:
             gh release download assets -p "$model"
             test -s "$model"
           done
-      - name: Install tools
+      - name: FFmpeg and graphics libraries
+        timeout-minutes: 3
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg libegl1 libgl1-mesa-dri fonts-dejavu-core
-          pip install bpy==4.3.0 'numpy<2' moderngl pillow edge-tts
+          sudo apt-get -o Acquire::Retries=1 -o Acquire::https::Timeout=15 -o Acquire::http::Timeout=15 update -qq
+          sudo apt-get install --no-install-recommends -y ffmpeg libegl1 libgl1-mesa-dri fonts-dejavu-core
+      - name: Blender and Python libraries
+        timeout-minutes: 4
+        run: pip install --timeout 30 bpy==4.3.0 'numpy<2' moderngl pillow edge-tts
       - name: Extract geometry
-        run: python models.py
+        run: python check.py models.py
       - name: German narration
-        run: python voice.py
+        run: python check.py voice.py
       - name: Check shots
-        run: python render.py --proof
+        run: python check.py render.py --proof
       - name: Inspect framing
         env:
           GH_TOKEN: ${{ github.token }}
