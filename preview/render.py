@@ -15,7 +15,8 @@ ctx.enable(gl.DEPTH_TEST)
 program = ctx.program(vertex_shader=Path('scene.vert').read_text(),
                       fragment_shader=Path('scene.frag').read_text())
 w,h = 540,960
-buffer = ctx.simple_framebuffer((w,h),components=3)
+buffer = ctx.simple_framebuffer((w,h),components=3,samples=4)
+resolved = ctx.simple_framebuffer((w,h),components=3)
 buffer.use()
 textures = np.load('textures.npy')
 atlas = ctx.texture_array((1024,1024,len(textures)),4,textures.tobytes())
@@ -86,19 +87,20 @@ def sample(t,eye,vp,shot):
     program['vp'].write(vp.T.astype('f4').tobytes())
     program['travel'].value=offset
     program['clock'].value=t
-    draw(hero,cars[0],-1,0,-offset/.32)
+    draw(hero,cars[0],-1,0,offset/.32)
     for j,pos in enumerate(cars[1:],1):
         x,y,q = project(vp,pos)
         pad=3800/max(q,1)
         if q>0 and -pad<x<w+pad and -pad<y<h+pad and q<290:
-            draw(traffic if q>32 else hero,pos,-1 if j<9 else 1,j%5+1,-t*100)
+            draw(traffic if q>32 else hero,pos,-1 if j<9 else 1,j%5+1,t*100)
     draw(road,(0,-offset,0),1,0,0.)
-    return np.frombuffer(buffer.read(components=3,alignment=1),'u1').reshape(h,w,3)[::-1]
+    ctx.copy_framebuffer(resolved,buffer)
+    return np.frombuffer(resolved.read(components=3,alignment=1),'u1').reshape(h,w,3)[::-1]
 
 
 def frame(t):
     eye,vp,shot = camera(t)
-    count = [1,2,3,2,6][shot]
+    count = [1,2,4,3,10][shot]
     # Temporal supersampling over a 120 degree shutter interval.
     pixels = np.mean([sample(t+((j+.5)/count-.5)/90,eye,vp,shot)
                       for j in range(count)],axis=0,dtype=np.float32)

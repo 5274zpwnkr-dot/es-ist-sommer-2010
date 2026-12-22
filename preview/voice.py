@@ -61,7 +61,7 @@ except Exception as error:
     engine = 'Thorsten'
 length = float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration',
                                 '-of','csv=p=0',audio]))
-ratio = length/60
+ratio = length/61.85
 timeline = align(marks,ratio)
 Path('timing.json').write_text(json.dumps(dict(engine=engine,words=timeline),ensure_ascii=False))
 sp.run(['ffmpeg','-loglevel','error','-y','-i',audio,'-af',

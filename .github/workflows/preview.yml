@@ -39,9 +39,13 @@ jobs:
         run: python check.py models.py
       - name: German narration
         run: python check.py voice.py
-      - name: Check shots
-        run: python check.py render.py --proof
-      - name: Inspect framing
+      - name: Render 300 frames
+        run: python check.py render.py
+      - name: Check resolution, audio and duration
+        run: python check.py verify.py
+      - name: Publish preview
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Camera check" --notes "Checkpoint 2" proof*.jpg timing.json seconds.txt
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Sommer 2014 · 10-second preview" \
+            --notes-file notes.md preview.mp4

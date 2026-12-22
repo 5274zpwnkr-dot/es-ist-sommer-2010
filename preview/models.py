@@ -52,7 +52,7 @@ def export():
         if name in ('trim_plastic','glass_surr','CarPaint_2'):
             color = [.07,.08,.095]
         hub = np.zeros(3)
-        if any(s in name.lower() for s in ('wheel','rim')):
+        if 'wheel' in name.lower() or name.endswith('_Rim') or name=='rimB':
             hub = [0,-1.268 if v[0,1]<0 else 1.375,.32]
         mesh.calc_loop_triangles()
         ids = np.empty(3*len(mesh.loop_triangles),np.int32)
