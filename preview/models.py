@@ -25,11 +25,76 @@ def load(name):
     return [(obj,(v-origin)*scale) for obj,v in meshes]
 
 
+def export():
+    from PIL import Image
+    textures = {}
+    chunks = []
+    for obj,v in load('Gti'):
+        mesh = obj.data
+        mat = obj.active_material
+        if not mat or np.abs(v).max()>5:
+            continue
+        name = mat.name
+        if name in ('Light_Gl','Light_glass_2','interior','Interior_tiled','engine'):
+            continue
+        kind = 1
+        color = np.power(mat.diffuse_color[:3],.45)
+        if name=='CaarPaaint':
+            kind = 2
+        if name in ('windows','D_glass'):
+            kind = 3
+        if name.startswith('red_glass'):
+            kind = 4
+        if name in ('Silver_Rim','Chrome_Rim','mirror','Niquel','Chrome_S'):
+            kind = 5
+        if name=='Light':
+            kind = 6
+        if name in ('trim_plastic','glass_surr','CarPaint_2'):
+            color = [.07,.08,.095]
+        hub = np.zeros(3)
+        if any(s in name.lower() for s in ('wheel','rim')):
+            hub = [0,-1.268 if v[0,1]<0 else 1.375,.32]
+        mesh.calc_loop_triangles()
+        ids = np.empty(3*len(mesh.loop_triangles),np.int32)
+        mesh.loop_triangles.foreach_get('loops',ids)
+        index = np.empty(len(mesh.loops),np.int32)
+        mesh.loops.foreach_get('vertex_index',index)
+        normals = np.empty(3*len(index),np.float32)
+        mesh.corner_normals.foreach_get('vector',normals)
+        normals = normals.reshape(-1,3) @ np.linalg.inv(np.array(obj.matrix_world)[:3,:3])
+        normals /= np.maximum(1e-8,np.linalg.norm(normals,axis=1,keepdims=True))
+        uv = np.zeros((len(index),3),np.float32)
+        uv[:,2] = -1
+        if mat.node_tree and mesh.uv_layers and kind in (1,6):
+            shader = next((n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None)
+            if shader:
+                nodes = [l.from_node for l in shader.inputs['Base Color'].links]
+                while nodes:
+                    node = nodes.pop(0)
+                    if node.type=='TEX_IMAGE':
+                        img = node.image
+                        if img.name not in textures:
+                            data = np.empty(img.size[0]*img.size[1]*4,np.float32)
+                            img.pixels.foreach_get(data)
+                            pixels = data.reshape(img.size[1],img.size[0],4)
+                            if img.colorspace_settings.name=='sRGB':
+                                # Blender's pixel API supplies scene-linear RGB.
+                                pixels[:,:,:3] = np.maximum(0,pixels[:,:,:3])**.455
+                            image = Image.fromarray((pixels.clip(0,1)*255).astype('u1'))
+                            textures[img.name] = np.asarray(image.resize((1024,1024)))
+                        uv[:,2] = list(textures).index(img.name)
+                        coords = np.empty(2*len(index),np.float32)
+                        mesh.uv_layers.active.data.foreach_get('uv',coords)
+                        uv[:,:2] = coords.reshape(-1,2)
+                        break
+                    nodes.extend(l.from_node for i in node.inputs for l in i.links)
+        constants = np.tile([*color,kind,*hub],(len(index),1))
+        chunks.append(np.column_stack((v[index],normals,constants,uv))[ids])
+    car = np.concatenate(chunks).astype('f4')
+    assert np.isfinite(car).all() and (car[:,9]==2).any() and (car[:,12]>0).any()
+    np.save('car.npy',car)
+    np.save('textures.npy',np.stack(list(textures.values())))
+
+
 if __name__ == '__main__':
-    for name in ['Gti','rs4','Porsche']:
-        with open(name+'.txt','w') as f:
-            for obj,v in load(name):
-                print(obj.name,len(v),v.min(0).round(3),v.max(0).round(3),
-                      [m.name for m in obj.data.materials if m],file=f)
-            for m in bpy.data.materials:
-                print(m.name, list(m.diffuse_color),[n.image.name for n in m.node_tree.nodes if n.type=='TEX_IMAGE' and n.image] if m.node_tree else [],file=f)
+    export()
