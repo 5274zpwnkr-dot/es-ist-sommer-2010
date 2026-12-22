@@ -2,6 +2,7 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import bpy
 from mathutils import Vector
 
@@ -19,11 +20,23 @@ def inspect_car(name):
                          and not Path(bpy.path.abspath(img.filepath)).is_file()
                          for img in bpy.data.images):
         raise ValueError(f"Missing geometry or textures in {name}")
-    points = [obj.matrix_world @ Vector(p) for obj in meshes for p in obj.bound_box]
-    if not all(math.isfinite(x) for p in points for x in p):
+    # Ignore distant helpers when framing, while rendering the complete scene.
+    clouds = []
+    for obj in meshes:
+        coords = np.empty(len(obj.data.vertices) * 3, dtype=np.float32)
+        obj.data.vertices.foreach_get("co", coords)
+        transform = np.asarray(obj.matrix_world)
+        clouds.append(coords.reshape(-1, 3) @ transform[:3, :3].T + transform[:3, 3])
+    vertices = np.concatenate(clouds)
+    if not np.isfinite(vertices).all():
         raise ValueError(f"Invalid coordinates in {name}")
-    low = Vector(map(min, zip(*points)))
-    high = Vector(map(max, zip(*points)))
+    lower, upper = np.percentile(vertices, [1, 99], axis=0)
+    margin = (upper - lower) * 0.25
+    body = vertices[((vertices >= lower - margin) & (vertices <= upper + margin)).all(axis=1)]
+    low = Vector(body.min(axis=0))
+    high = Vector(body.max(axis=0))
+    points = [(x, y, z) for x in (low.x, high.x) for y in (low.y, high.y)
+              for z in (low.z, high.z)]
     size = high - low
     if min(size) <= 0:
         raise ValueError(f"Empty bounds in {name}")
