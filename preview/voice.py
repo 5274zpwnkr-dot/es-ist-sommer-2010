@@ -1,4 +1,5 @@
 import asyncio
+import av
 import json
 import re
 import subprocess as sp
@@ -59,8 +60,8 @@ except Exception as error:
     print('Using Piper:',error,flush=True)
     audio, marks = thorsten()
     engine = 'Thorsten'
-length = float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration',
-                                '-of','csv=p=0',audio]))
+with av.open(audio) as stream:
+    length = stream.duration / av.time_base
 ratio = length/61.85
 timeline = align(marks,ratio)
 Path('timing.json').write_text(json.dumps(dict(engine=engine,words=timeline),ensure_ascii=False))
