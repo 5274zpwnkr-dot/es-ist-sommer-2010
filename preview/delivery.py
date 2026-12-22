@@ -8,7 +8,7 @@ RATE = 24000
 def delivery(audio, marks, words):
     # GTI is spoken as three separate letters. Keep one on-screen label.
     tokens = [text.lower().strip('.,!') for text,_,_ in marks]
-    expected = 'sommer 2014 du bist in deutschland auf der autobahn unterwegs du fährst einen golf sieben geh tee i zwei liter turbo zweihundertzwanzig ps'.split()
+    expected = 'sommer 2014 du bist in deutschland auf der autobahn unterwegs du fährst einen golf sieben ge te i zwei liter turbo zweihundertzwanzig ps'.split()
     if tokens[:23] != expected:
         raise ValueError(f'Unexpected opening boundaries: {tokens[:23]}')
     pcm = np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',audio,
@@ -40,7 +40,7 @@ def delivery(audio, marks, words):
     filters = (f'atempo={tempo},highpass=f=65,bass=g=4:f=145:w=0.8,'
                'equalizer=f=380:t=q:w=1:g=-1.8,equalizer=f=3200:t=q:w=1:g=2.3,'
                'acompressor=threshold=0.09:ratio=3:attack=6:release=90:makeup=2,'
-               'loudnorm=I=-12:TP=-1.5:LRA=6,aresample=48000,apad=whole_len=480000,afade=t=out:st=9.9:d=0.1')
+               'loudnorm=I=-12:TP=-1.5:LRA=6,aresample=48000,asetpts=N/SR/TB,apad=whole_len=480000,atrim=end_sample=480000,afade=t=out:st=9.9:d=0.1')
     sp.run(['ffmpeg','-v','error','-y','-ar',str(RATE),'-ac','1','-f','f32le','-i','-',
-            '-af',filters,'-t','10','-ar','48000','voice.wav'],input=read.tobytes(),check=True)
+            '-af',filters,'-ar','48000','voice.wav'],input=read.tobytes(),check=True)
     return [(word.rstrip('.,:'),round(t/tempo,3)) for word,t in zip(words,starts)]
