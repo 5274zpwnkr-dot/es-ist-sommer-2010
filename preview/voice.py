@@ -12,15 +12,18 @@ words = script.split()
 
 async def conrad():
     marks = []
-    voice = edge_tts.Communicate(script, 'de-DE-ConradNeural', rate='-8%', pitch='-6Hz',
+    opening = script.split('350 Newtonmeter')[0].rstrip(', ')
+    opening = (opening.replace('2014.', '2014!').replace('unterwegs. Du','unterwegs – du')
+               .replace('7 GTI','sieben Ge Te I').replace('220 PS','zweihundertzwanzig PS!'))
+    voice = edge_tts.Communicate(opening, 'de-DE-ConradNeural', rate='-6%', pitch='+3Hz',
                                  boundary='WordBoundary')
     with open('speech.mp3','wb') as out:
         async for part in voice.stream():
             if part['type'] == 'audio':
                 out.write(part['data'])
             elif part['type'] == 'WordBoundary':
-                marks.append((part['text'],part['offset']/1e7))
-    if len(marks)<70:
+                marks.append((part['text'],part['offset']/1e7,part['duration']/1e7))
+    if len(marks)<23:
         raise ValueError('Incomplete speech')
     return 'speech.mp3', marks
 
@@ -60,11 +63,15 @@ except Exception as error:
     print('Using Piper:',error,flush=True)
     audio, marks = thorsten()
     engine = 'Thorsten'
-with av.open(audio) as stream:
-    length = stream.duration / av.time_base
-ratio = length/61.85
-timeline = align(marks,ratio)
+if engine == 'Conrad':
+    from delivery import delivery
+    timeline = delivery(audio, marks, words)
+else:
+    with av.open(audio) as stream:
+        length = stream.duration / av.time_base
+    ratio = length/61.85
+    timeline = align(marks,ratio)
+    sp.run(['ffmpeg','-loglevel','error','-y','-i',audio,'-af',
+            f'atempo={ratio},loudnorm=I=-12:TP=-1.5:LRA=7,afade=t=out:st=9.86:d=0.14',
+            '-t','10','-ar','48000','voice.wav'],check=True)
 Path('timing.json').write_text(json.dumps(dict(engine=engine,words=timeline),ensure_ascii=False))
-sp.run(['ffmpeg','-loglevel','error','-y','-i',audio,'-af',
-        f'atempo={ratio},loudnorm=I=-12:TP=-1.5:LRA=7,afade=t=out:st=9.86:d=0.14',
-        '-t','10','-ar','48000','voice.wav'],check=True)

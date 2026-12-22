@@ -20,8 +20,8 @@ jobs:
           pip install edge-tts imageio-ffmpeg==0.6.0 av numpy
           ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
-      - run: python check.py takes.py
+      - run: python check.py voice.py
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "voice-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "German voice test" --notes "Checkpoint 2" take*.mp3 marks*.json
+          gh release create "voice-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "German voice test" --notes "Checkpoint 2" voice.wav timing.json
