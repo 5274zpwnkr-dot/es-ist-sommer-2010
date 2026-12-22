@@ -1,0 +1,40 @@
+name: Checkpoint 1 - car stills
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  stills:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check release models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          for model in Gti.glb rs4.glb Porsche.glb; do
+            gh release download assets -p "$model"
+            test -s "$model"
+          done
+      - name: Install Blender Python module
+        run: python -m pip install bpy==4.3.0 'numpy<2'
+      - name: Inspect and render models
+        run: |
+          cd "$RUNNER_TEMP"
+          python "$GITHUB_WORKSPACE/stills.py"
+      - name: Publish all three stills
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          gh release create "stills-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --target "$GITHUB_SHA" --title "Sommer 2014 · Model check" \
+            --notes "Checkpoint 1 · GTI, RS4 and Porsche" Gti.png rs4.png Porsche.png
