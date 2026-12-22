@@ -14,7 +14,7 @@ async def conrad():
     marks = []
     opening = script.split('350 Newtonmeter')[0].rstrip(', ')
     opening = (opening.replace('2014.', '2014!').replace('unterwegs. Du','unterwegs – du')
-               .replace('7 GTI','sieben Ge Te I').replace('220 PS','zweihundertzwanzig PS!'))
+               .replace('7 GTI','sieben Geh Tee I').replace('220 PS','zweihundertzwanzig PS!'))
     voice = edge_tts.Communicate(opening, 'de-DE-ConradNeural', rate='-6%', pitch='+3Hz',
                                  boundary='WordBoundary')
     with open('speech.mp3','wb') as out:
