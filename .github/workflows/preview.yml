@@ -1,0 +1,43 @@
+name: Checkpoint 2 - Sommer 2014
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GH_REPO: ${{ github.repository }}
+      TAG: preview-${{ github.run_id }}-${{ github.run_attempt }}
+    defaults:
+      run:
+        working-directory: preview
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Fetch models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for model in Gti.glb rs4.glb Porsche.glb; do
+            gh release download assets -p "$model"
+            test -s "$model"
+          done
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg libegl1 libgl1-mesa-dri fonts-dejavu-core
+          pip install bpy==4.3.0 'numpy<2' moderngl pillow edge-tts
+      - name: Inspect geometry
+        run: python models.py
+      - name: Test voice
+        run: |
+          edge-tts --voice de-DE-ConradNeural --rate=-8% --pitch=-6Hz --text 'Sommer 2014.' --write-media test.mp3 && echo OK > voice.txt || echo fallback > voice.txt
+      - name: Camera data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Camera measurements" --notes "Model dimensions" *.txt
