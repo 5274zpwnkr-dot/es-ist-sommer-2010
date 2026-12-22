@@ -1,0 +1,27 @@
+name: Checkpoint 2 - narration check
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  narration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: preview
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install edge-tts imageio-ffmpeg==0.6.0 av numpy
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: python check.py takes.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "voice-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "German voice test" --notes "Checkpoint 2" take*.mp3 marks*.json
