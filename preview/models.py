@@ -25,35 +25,37 @@ def load(name):
     return [(obj,(v-origin)*scale) for obj,v in meshes]
 
 
-def export():
+def export(model='Gti', prefix=''):
     from PIL import Image
     textures = {}
     chunks = []
-    for obj,v in load('Gti'):
+    for obj,v in load(model):
         mesh = obj.data
         mat = obj.active_material
         if not mat or np.abs(v).max()>5:
             continue
         name = mat.name
-        if name in ('Light_Gl','Light_glass_2','interior','Interior_tiled','engine'):
+        if name in ('Light_Gl','Light_glass_2','interior','Interior_tiled','engine','Internal','glass_light','emiss1'):
             continue
         kind = 1
         color = np.power(mat.diffuse_color[:3],.45)
-        if name=='CaarPaaint':
+        if name in ('CaarPaaint','car_paint','CarPaint'):
             kind = 2
-        if name in ('windows','D_glass'):
+        if name in ('windows','D_glass','glass'):
             kind = 3
         if name.startswith('red_glass'):
             kind = 4
-        if name in ('Silver_Rim','Chrome_Rim','mirror','Niquel','Chrome_S'):
+        if name in ('Silver_Rim','Chrome_Rim','mirror','Niquel','Chrome_S','rim_Color','mirrors'):
             kind = 5
-        if name=='Light':
+        if name in ('Light','glow','Light_R'):
             kind = 6
         if name in ('trim_plastic','glass_surr','CarPaint_2'):
             color = [.07,.08,.095]
         hub = np.zeros(3)
         if 'wheel' in name.lower() or name.endswith('_Rim') or name=='rimB':
             hub = [0,-1.268 if v[0,1]<0 else 1.375,.32]
+        if model=='rs4' and (name=='tyre' or obj.name in ('Object_50','Object_80','Object_86','Object_95')):
+            hub = [0,-1.4725 if v[0,1]<0 else 1.3405,.335]
         mesh.calc_loop_triangles()
         ids = np.empty(3*len(mesh.loop_triangles),np.int32)
         mesh.loop_triangles.foreach_get('loops',ids)
@@ -89,12 +91,22 @@ def export():
                         break
                     nodes.extend(l.from_node for i in node.inputs for l in i.links)
         constants = np.tile([*color,kind,*hub],(len(index),1))
+        if model=='Porsche' and name in ('rim_Color','Rims','tire','disk'):
+            constants[:,5] = np.where(v[index,1]<0,-1.231,1.209)
+            constants[:,6] = .345
+        if model=="rs4" and name=="glass":
+            tris = ids.reshape(-1,3)
+            ids = tris[v[index[tris],2].mean(1)>.86].ravel()
         chunks.append(np.column_stack((v[index],normals,constants,uv))[ids])
     car = np.concatenate(chunks).astype('f4')
     assert np.isfinite(car).all() and (car[:,9]==2).any() and (car[:,12]>0).any()
-    np.save('car.npy',car)
-    np.save('textures.npy',np.stack(list(textures.values())))
+    np.save(prefix+'car.npy',car)
+    np.save(prefix+'textures.npy',np.stack(list(textures.values())))
 
 
 if __name__ == '__main__':
+    import sys
     export()
+    if '--full' in sys.argv:
+        export('rs4','audi')
+        export('Porsche','turbo')

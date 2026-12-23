@@ -14,11 +14,16 @@ ctx = gl.create_standalone_context(backend='egl')
 ctx.enable(gl.DEPTH_TEST)
 program = ctx.program(vertex_shader=Path('scene.vert').read_text(),
                       fragment_shader=Path('scene.frag').read_text())
-w,h = 540,960
+full = os.getenv('SOMMER_FULL')=='1'
+scale = 2 if full and '--proof' not in sys.argv else 1
+w,h = 540*scale,960*scale
 buffer = ctx.simple_framebuffer((w,h),components=3,samples=4)
 resolved = ctx.simple_framebuffer((w,h),components=3)
 buffer.use()
-textures = np.load('textures.npy')
+prefixes = ('','audi','turbo') if full else ('',)
+layers = [np.load(p+'textures.npy') for p in prefixes]
+textures = np.concatenate(layers)
+del layers
 atlas = ctx.texture_array((1024,1024,len(textures)),4,textures.tobytes())
 atlas.build_mipmaps()
 atlas.use(1)
@@ -37,13 +42,23 @@ def geometry(data):
 road = geometry(highway())
 mesh = np.load('car.npy')
 hero = geometry(mesh)
+models = [hero]
+base = 0
+for i,prefix in enumerate(prefixes[1:]):
+    base += len(np.load(prefixes[i]+'textures.npy',mmap_mode='r'))
+    body = np.load(prefix+'car.npy')
+    body[body[:,15]>=0,15] += base
+    models.append(geometry(body))
+del textures
 # Use the actual Golf body for distant traffic too.
 traffic = geometry(mesh[np.isin(mesh[:,9],[2,3,4,6]) | (mesh[:,12]>0)])
 palette = [(1,.99,.96),(.8,.083,.045),(.18,.24,.32),(.6,.64,.68),(.07,.1,.16),(.12,.36,.68)]
+palette += [(.035,.36,.91),(.91,.935,.94)]
 speed = 230/3.6
 
 
-def draw(obj,move,sign,color,spin):
+def draw(obj,move,sign,color,spin,yaw=0):
+    program['yaw'].value=yaw
     program['move'].value=tuple(move)
     program['signY'].value=sign
     program['paint'].value=palette[color]

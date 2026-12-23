@@ -1,0 +1,25 @@
+name: Checkpoint 3 - inspect all camera cuts
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/studio
+        with:
+          token: ${{ github.token }}
+      - name: Check camera paths
+        working-directory: preview
+        run: |
+          python check.py film.py --proof
+          zip -q proofs.zip still*.jpg
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: preview
+        run: |
+          gh release create "review-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "Camera review" --notes "Direction" proofs.zip voice.wav timing.json

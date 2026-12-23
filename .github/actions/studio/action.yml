@@ -1,0 +1,42 @@
+name: Prepare the Autobahn scene
+description: Install the software renderer, check the source models and prepare the soundtrack
+inputs:
+  token:
+    description: Read release assets
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - name: Fetch models and approved voice
+      shell: bash
+      working-directory: preview
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      run: |
+        for model in Gti.glb rs4.glb Porsche.glb; do
+          gh release download assets -p "$model"
+          test -s "$model"
+        done
+        gh release download readings-51205125047-1 -p B.m4a
+        gh release download speech-51206842553 -p 'part*.m4a'
+    - name: Headless graphics
+      shell: bash
+      run: |
+        options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15)
+        sudo apt-get "${options[@]}" update -qq
+        sudo apt-get "${options[@]}" install -y --no-install-recommends libegl1 libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core
+    - name: Blender and FFmpeg
+      shell: bash
+      run: |
+        pip install --timeout 40 bpy==4.3.0 'numpy<2' moderngl pillow av imageio-ffmpeg==0.6.0
+        ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+        echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+    - name: Load all three cars and align narration
+      shell: bash
+      working-directory: preview
+      run: |
+        python check.py models.py --full
+        python check.py soundtrack.py

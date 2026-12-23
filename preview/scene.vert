@@ -3,6 +3,7 @@ uniform mat4 vp;
 uniform vec3 move;
 uniform float signY;
 uniform float spin;
+uniform float yaw;
 in vec3 pos;
 in vec3 norm;
 in vec3 rgb;
@@ -20,6 +21,8 @@ void main(){
         N.yz=r*N.yz;
     }
     P.xy*=signY; N.xy*=signY;
+    mat2 turn=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+    P.xy=turn*P.xy; N.xy=turn*N.xy;
     P+=move;
     gl_Position=vp*vec4(P,1);
 }
