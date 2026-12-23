@@ -51,6 +51,9 @@ def export(model='Gti', prefix=''):
             kind = 6
         if name in ('trim_plastic','glass_surr','CarPaint_2'):
             color = [.07,.08,.095]
+        if name=='plate':
+            kind = 7
+            color = [.07,.08,.09]
         hub = np.zeros(3)
         if 'wheel' in name.lower() or name.endswith('_Rim') or name=='rimB':
             hub = [0,-1.268 if v[0,1]<0 else 1.375,.32]

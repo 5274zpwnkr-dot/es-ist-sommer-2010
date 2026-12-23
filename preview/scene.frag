@@ -4,6 +4,7 @@ uniform vec3 cars[16];
 uniform sampler2D grain;
 uniform sampler2DArray maps;
 uniform float travel, clock;
+uniform int silhouette;
 in vec3 P,N,C,UV;
 flat in float K;
 out vec4 frag;
@@ -85,6 +86,7 @@ void main(){
         if(K==6.)col=col*.86+env*.21+gloss;
         col*=.73+.27*smoothstep(.02,.42,P.z);
     }
+    if(silhouette==1)col=vec3(.024,.037,.057)+.035*col;
     float fog=1.-exp(-.00195*max(dist-15.,0.));
     frag=vec4(mix(col,haze,fog),1.);
 }

@@ -38,6 +38,8 @@ def positions(t,focus):
             x = -8-3.7*(j%3)
             y = (j*71-travel-36*t+125)%500-125
         cars.append((x,y,0.))
+    if t>=cuts[-2]:
+        cars[-1] = (0.,-34+20*smooth((t-cuts[-2])/(60-cuts[-2])),0.)
     return travel,np.array(cars)
 
 
@@ -56,7 +58,11 @@ def draw_scene(t,eye,vp,focus,section):
         x,y,q = r.project(vp,pos)
         pad=4700*r.scale/max(q,1)
         if i==focus or (q>-2 and -pad<x<w+pad and -pad<y<h+pad and q<295):
-            if i<3:
+            if i==15 and t>=cuts[-2]:
+                p['silhouette'].value=1
+                r.draw(r.models[1],pos,-1,4,travel/.335)
+                p['silhouette'].value=0
+            elif i<3:
                 yaw = -(track(t+.01)[i,0]-track(t-.01)[i,0])/.02/r.speed
                 r.draw(r.models[i],pos,-1,[0,6,7][i],(travel+pos[1])/[.32,.335,.345][i],yaw)
             else:
@@ -106,7 +112,7 @@ def headlights(frame,t,eye,vp,focus):
     if t>=cuts[-2]:
         f = smooth((t-cuts[-2])/(60-cuts[-2]))
         for side in (-1,1):
-            flare(frame,vp,(.76*side,-32+20*f,.79),power=.96+f*1.35)
+            flare(frame,vp,(.62*side,-31.8+20*f,.66),power=2.6+f*3.1)
 
 
 def frame(t):
