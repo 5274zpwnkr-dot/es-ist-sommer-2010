@@ -1,0 +1,44 @@
+name: Sommer 2014 - stereo mixes
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  mix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: mix
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Fetch picture and Voice B takes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download sommer-2014-51208641940-1 -p final.mp4
+          gh release download readings-51205125047-1 -p B.m4a
+          gh release download speech-51206842553 -p 'part*.m4a'
+      - name: Mixing tools
+        run: |
+          pip install numpy scipy imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Render both soundtracks
+        run: |
+          python ../preview/check.py sound.py
+          for film in Sommer-2014 Autobahn; do
+            ffmpeg -v error -xerror -i "$film.mp4" -f null -
+          done
+          zip -q stems.zip voice.wav cars.wav music.wav
+      - name: Stage for listening
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "mix-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" \
+            --title "Sommer 2014 · Stereo" --notes "Sommer-2014 includes the original score. Autobahn features narration and driving sounds only." \
+            Sommer-2014.mp4 Autobahn.mp4 Sommer-2014.m4a Autobahn.m4a stems.zip
