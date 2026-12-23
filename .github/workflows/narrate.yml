@@ -1,0 +1,50 @@
+name: Checkpoint 3 - Voice B
+on: workflow_dispatch
+permissions:
+  contents: write
+env:
+  TAG: speech-${{ github.run_id }}
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Voice B · session" --notes "Narration for review"
+  read:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1,2,3,4]
+    env:
+      OMP_NUM_THREADS: 2
+      HF_HUB_DISABLE_XET: 1
+      PART: ${{ matrix.part }}
+    defaults:
+      run:
+        working-directory: preview
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download readings-51205125047-1 -p B.m4a
+      - name: Voice tools
+        run: |
+          pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install qwen-tts==0.1.1 imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Record section
+        run: python check.py speak.py "$PART"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "part$PART.m4a"
