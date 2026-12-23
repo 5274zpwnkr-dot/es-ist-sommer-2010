@@ -249,7 +249,7 @@ def print_mix(name,tracks):
     import json
     report=sp.run(args+['-af','loudnorm=I=-12:TP=-1.5:LRA=7:print_format=json',
                         '-f','null','-'],input=audio,stderr=sp.PIPE,check=True)
-    stats=json.loads(report.stderr.decode().split('[Parsed_loudnorm')[-1].split(']',1)[1])
+    stats,_=json.JSONDecoder().raw_decode(report.stderr.decode().split('[Parsed_loudnorm')[-1].split(']',1)[1].strip())
     gain=-12-float(stats['input_i'])
     filters=f'volume={gain}dB,aresample=96000,alimiter=limit=0.82:attack=4:release=90:level=false:latency=true,aresample=48000,apad=whole_len={n},atrim=end_sample={n}'
     sp.run(args+['-loglevel','error','-af',filters,'-c:a','aac','-b:a','256k',name+'.m4a'],
