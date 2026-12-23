@@ -54,7 +54,7 @@ def baritone():
     torch.set_num_threads(2)
     torch.manual_seed(2014)
     model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign',
-                                          device_map='cpu',dtype=torch.float32,
+                                          device_map='cpu',dtype=torch.bfloat16,
                                           attn_implementation='eager')
     wavs,sr = model.generate_voice_design(
         text='Sommer zweitausendvierzehn. Du bist in Deutschland auf der Autobahn unterwegs. Du fährst einen Golf sieben, G T I. Zwei Liter, Turbo, zweihundertzwanzig P S.',

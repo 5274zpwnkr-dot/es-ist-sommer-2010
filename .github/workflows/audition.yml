@@ -25,14 +25,16 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Time the German opening
         run: python check.py audition.py
+      - name: Save first reading
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "readings-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "Sommer 2014 · German voice samples" --notes "Opening narration" A.m4a
       - name: Set up alternate narrator
         run: |
           pip install torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           pip install qwen-tts==0.1.1
       - name: Generate original baritone
         run: python check.py audition.py baritone
-      - if: always() && !cancelled()
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "readings-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft --target "$GITHUB_SHA" --title "Sommer 2014 · German voice samples" --notes "Opening narration" *.m4a
+        run: gh release upload "readings-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" B.m4a
