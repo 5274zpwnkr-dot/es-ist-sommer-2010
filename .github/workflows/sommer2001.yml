@@ -51,5 +51,6 @@ jobs:
           ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Record and time the words
-        run: python ../preview/check.py speak.py ${{ matrix.part }} ${{ matrix.take }}
-      - run: gh release upload "voice2001-$GITHUB_RUN_ID" part*-take*.wav part*-take*.json
+        run: python speak.py ${{ matrix.part }} ${{ matrix.take }}
+      - if: always()
+        run: gh release upload "voice2001-$GITHUB_RUN_ID" part*-take*
