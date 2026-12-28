@@ -55,6 +55,13 @@ def build():
     return clips, words, clock
 
 
+def sentence_starts():
+    """When each German sentence begins; other languages follow the same picture."""
+    _, words, _ = build()
+    said = [s for part in parts for _, s in part]
+    return [t for i, (_, t) in enumerate(words) if i == 0 or said[i-1][-1] in '.:']
+
+
 class Cues:
     """Look up when a word is spoken, e.g. at('Veyron', 1) for its second appearance."""
 

@@ -5,7 +5,7 @@ on:
       stage:
         description: What to make
         type: choice
-        options: [voice, film]
+        options: [voice, film, voice-cs, film-cs]
         required: true
   # A push only registers this workflow; every job waits for a manual start.
   push:
@@ -54,6 +54,22 @@ jobs:
         run: python speak.py ${{ matrix.part }} ${{ matrix.take }}
       - if: always()
         run: gh release upload "voice2001-$GITHUB_RUN_ID" part*-take*
+  voice-cs:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'voice-cs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q 'numpy<2' edge-tts faster-whisper==1.2.1
+          python czech.py --record
+          gh release view voice2001-cs >/dev/null 2>&1 || gh release create voice2001-cs --draft --target "$GITHUB_SHA" --title "Sommer 2001 · Czech narration" --notes "Czech narration with word timings"
+          gh release upload voice2001-cs cs*.mp3 cs.json --clobber
   picture:
     if: github.event_name == 'workflow_dispatch' && inputs.stage == 'film'
     runs-on: ubuntu-24.04
