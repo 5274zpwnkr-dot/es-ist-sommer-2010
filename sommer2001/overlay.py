@@ -1,14 +1,20 @@
 """Title, specification panels and one-word captions, clear of TikTok's buttons."""
 from bisect import bisect_right
 from functools import lru_cache
+import json
+import os
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from direction import at
+from timeline import Cues
 
 GOLD = '#FFD43B'
 INK = '#0C0D10'
-bright = {'2001', '280', 'FERRARI', 'VEYRON', '1001', 'PASSAT', 'BABY'}
+# The picture always follows the German cues; captions follow whichever voice is heard.
+czech = os.getenv('FILM_LANGUAGE') == 'cs'
+captions = Cues(json.load(open('captions.json'))) if czech else at
+bright = {'DÍTĚ', '2001', '280', 'FERRARI', 'VEYRON', '1001', 'PASSAT', 'BABY'}
 
 
 @lru_cache(None)
@@ -31,7 +37,7 @@ def text(value, size, color, scale, stretch=1.14):
 def pill(value, scale):
     gold = value in bright
     size = 33*scale*2
-    font = ImageFont.truetype('caption.woff', size)
+    font = ImageFont.truetype('caption-cs.ttf' if czech else 'caption.woff', size)
     l, _, r, _ = font.getbbox(value)
     width, height = r-l+size, int(size*1.36)
     im = Image.new('RGBA', (width+40, height+40))
@@ -84,7 +90,7 @@ def overlay(frame, t):
         if first <= t < end:
             for j, (since, label, value) in enumerate(rows):
                 row(since, 108+j*84, label, value, 38 if len(value) < 12 else 32)
-    i = bisect_right(at.starts, t+.05)-1
-    if i >= 0 and t < at.starts[i]+1.25:
-        im = pill(at.words[i].upper(), scale)
+    i = bisect_right(captions.starts, t+.05)-1
+    if i >= 0 and t < captions.starts[i]+1.25:
+        im = pill(captions.words[i].upper(), scale)
         frame.paste(im, ((frame.width-im.width)//2, int(.65*frame.height)-im.height//2), im)

@@ -1,4 +1,5 @@
 """Stereo soundtrack: Voice B, three engines and an original summer-of-2001 trance cue."""
+import os
 from pathlib import Path
 import subprocess as sp
 import sys
@@ -9,7 +10,6 @@ from scipy import ndimage, signal
 sys.path.append(str(Path(__file__).resolve().parent.parent/'mix'))
 from sound import band, clock, db, empty, env, fade, level, n, noise, passby, print_mix, put, rate, rng, room, save, tau  # noqa: E402
 
-import timeline  # noqa: E402
 from direction import at, pass1, pass2, speed, yield1  # noqa: E402
 
 bar = 240/138
@@ -17,9 +17,16 @@ drop = 4.
 grid = lambda k: drop+k*bar  # noqa: E731   bar 12 lands exactly on the word "Veyron"
 
 
+czech = os.getenv('FILM_LANGUAGE') == 'cs'
+
+
 def voice():
     dry = np.zeros(n)
-    for x, start in timeline.build()[0]:
+    if czech:
+        from czech import build
+    else:
+        from timeline import build
+    for x, start in build()[0]:
         t = np.arange(len(x))/rate
         i = round(start*rate)
         dry[i:i+len(x)] += x*fade(t, .006, .02)
@@ -209,5 +216,6 @@ if __name__ == '__main__':
     spoken = level(spoken)*db(-16)
     for name, track in (('voice', spoken), ('cars', cars), ('music', tune)):
         save(name, track)
-    print_mix('Sommer-2001', [spoken, cars, tune])
-    print_mix('Sommer-2001-ohne-Musik', [spoken, cars])
+    name = 'Sommer-2001-cesky' if czech else 'Sommer-2001'
+    print_mix(name, [spoken, cars, tune])
+    print_mix(name+('-bez-hudby' if czech else '-ohne-Musik'), [spoken, cars])

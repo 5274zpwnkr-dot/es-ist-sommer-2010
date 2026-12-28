@@ -18,6 +18,7 @@ defaults:
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
+  FILM_LANGUAGE: ${{ inputs.stage == 'film-cs' && 'cs' || 'de' }}
 jobs:
   voice-session:
     if: github.event_name == 'workflow_dispatch' && inputs.stage == 'voice'
@@ -71,7 +72,7 @@ jobs:
           gh release view voice2001-cs >/dev/null 2>&1 || gh release create voice2001-cs --draft --target "$GITHUB_SHA" --title "Sommer 2001 · Czech narration" --notes "Czech narration with word timings"
           gh release upload voice2001-cs cs*.mp3 cs.json --clobber
   picture:
-    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'film'
+    if: github.event_name == 'workflow_dispatch' && startsWith(inputs.stage, 'film')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
@@ -99,6 +100,10 @@ jobs:
             gh release download voice2001-52291865984 -p "$take.*"
           done
           python timeline.py
+          if [ "$FILM_LANGUAGE" = cs ]; then
+            gh release download voice2001-cs -p 'cs*'
+            python czech.py
+          fi
       - name: Cars and lettering
         run: |
           gh release download Assets-2001 -p '*.glb'
@@ -109,6 +114,7 @@ jobs:
           done
           cp archivo-black/package/files/archivo-black-latin-400-normal.woff title.woff
           cp poppins/package/files/poppins-latin-800-normal.woff caption.woff
+          curl -sSfL --retry 3 -o caption-cs.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBold.ttf
           python models.py
       - name: Render six seconds
         run: python film.py ${{ matrix.part }}
@@ -143,12 +149,16 @@ jobs:
             gh release download voice2001-52291865984 -p "$take.*"
           done
           python timeline.py
+          if [ "$FILM_LANGUAGE" = cs ]; then
+            gh release download voice2001-cs -p 'cs*'
+            python czech.py
+          fi
           python finish.py
           python mixdown.py
-          python finish.py Sommer-2001.mp4 Sommer-2001-ohne-Musik.mp4
+          python finish.py Sommer-2001*.mp4
           zip -q stems.zip voice.wav cars.wav music.wav
       - name: Publish
         run: |
-          gh release create "sommer-2001-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --title "Deutschland · Sommer 2001" \
+          gh release create "sommer-2001-$FILM_LANGUAGE-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --title "Deutschland · Sommer 2001 ($FILM_LANGUAGE)" \
             --notes "60 s · 1080 × 1920 · 30 fps. Car models: Ferrari 360 Modena and BMW M3 by Ddiaz Design (CC BY-NC-SA 4.0), Bugatti Veyron by David_Holiday (CC BY 4.0), VW Passat Variant by KrStolorz." \
-            Sommer-2001.mp4 Sommer-2001-ohne-Musik.mp4 stems.zip
+            Sommer-2001*.mp4 stems.zip

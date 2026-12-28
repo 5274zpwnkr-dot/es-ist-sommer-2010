@@ -7,6 +7,8 @@ import sys
 import numpy as np
 
 session = 'voice2001-cs'
+tempo = .95
+same = {'levý': 'linke', 'čtyři': 'vier', 'diesel': 'Diesel'}      # Czech caption -> German cue
 # (caption, spoken); one row per German sentence, in the same order.
 sentences = [
     [('Léto', 'Léto'), ('2001', 'dva tisíce jedna.')],
@@ -69,27 +71,37 @@ def record():
 def build():
     """Return clips as (samples, start) and Czech captions as [text, start]."""
     import timeline
-    german, _, _ = timeline.build()
     slots = timeline.sentence_starts()
     marks = json.loads(Path('cs.json').read_text())['marks']
-    clips, captions = [], []
+    said, times = zip(*timeline.build()[1])
+    clips, captions, free = [], [], 0.
     for i, (row, spoken) in enumerate(zip(sentences, marks)):
-        count = [len(said.split()) for _, said in row]
+        count = [len(s.split()) for _, s in row]
         assert len(spoken) == sum(count), (i, spoken)
-        onset, end = spoken[0][1], spoken[-1][2]
-        limit = (slots[i+1] if i+1 < len(slots) else 58.6)-slots[i]-.16
-        tempo = max(1., (end-onset)/limit)
-        assert tempo < 1.22, (i, tempo)
         raw = sp.check_output(['ffmpeg', '-v', 'error', '-i', f'cs{i:02d}.mp3', '-af', f'atempo={tempo}',
                                '-ar', '48000', '-ac', '1', '-f', 'f32le', '-'])
         x = np.frombuffer(raw, 'f4')
-        a, b = max(0, onset/tempo-.09), end/tempo+.14
-        clips.append((x[round(a*48000):round(b*48000)], slots[i]-(onset/tempo-a)))
-        k = 0
-        for (shown, _), n in zip(row, count):
-            captions.append([shown, round(slots[i]+(spoken[k][1]-onset)/tempo, 3)])
-            k += n
-        print(i, 'slot', round(limit, 2), 'spoken', round(end-onset, 2), 'tempo', round(tempo, 3))
+        spoken = [(a/tempo, b/tempo) for _, a, b in spoken]
+        # Split at commas and pin each specification to the moment its figure appears.
+        first = [sum(count[:j]) for j in range(len(row)+1)]
+        heads = [0]+[j+1 for j, (_, s) in enumerate(row[:-1]) if s.endswith(',')]
+        for j, stop in zip(heads, heads[1:]+[len(row)]):
+            onset, end = spoken[first[j]][0], spoken[first[stop]-1][1]
+            a = 0. if j == 0 else timeline.quiet(x, spoken[first[j]-1][1], onset)
+            b = len(x)/48000 if stop == len(row) else timeline.quiet(x, end, spoken[first[stop]][0])
+            a, b = max(a, onset-.12), min(b, end+.2)
+            start = slots[i]
+            if j:
+                word = same.get(row[j][0], row[j][0])
+                start = next(t for w, t in zip(said, times) if w == word and t > slots[i])
+            late = max(0., free-start)
+            assert late < .4, (i, j, late)
+            start += late
+            free = start+end-onset+.04
+            clips.append((x[round(a*48000):round(b*48000)], start-(onset-a)))
+            captions += [[row[k][0], round(start+spoken[first[k]][0]-onset, 3)] for k in range(j, stop)]
+            print(f'{start:6.2f}-{free:5.2f} late {late:.2f}', ' '.join(s for _, s in row[j:stop]))
+    assert all(p[1] < q[1] for p, q in zip(captions, captions[1:]))
     return clips, captions
 
 
