@@ -1,0 +1,98 @@
+"""The Autobahn, the three cars and the traffic, drawn with the shared Sommer renderer."""
+import os
+import sys
+from pathlib import Path
+
+import moderngl as gl
+import numpy as np
+
+shared = Path(__file__).resolve().parent.parent/'preview'
+sys.path.append(str(shared))
+from highway import highway  # noqa: E402
+
+scale = 1 if os.getenv('PROOF') else 2
+w, h = 540*scale, 960*scale
+ctx = gl.create_standalone_context(backend='egl')
+ctx.enable(gl.DEPTH_TEST)
+program = ctx.program(vertex_shader=(shared/'scene.vert').read_text(),
+                      fragment_shader=(shared/'scene.frag').read_text())
+buffer = ctx.simple_framebuffer((w, h), components=3, samples=4)
+resolved = ctx.simple_framebuffer((w, h), components=3)
+buffer.use()
+
+names = ('ferrari', 'veyron', 'passat', 'bmw')
+paint = {'silver': (.57, .595, .62), 'white': (.95, .95, .93), 'black': (.06, .07, .09),
+         'green': (.07, .2, .16), 'blue': (.1, .2, .44), 'red': (.55, .06, .06), 'grey': (.34, .37, .41)}
+traffic_paint = [paint[c] for c in ('blue', 'grey', 'green', 'white', 'black', 'red')]
+maps, bodies = [], []
+for name in names:
+    body = np.load(name+'.npy')
+    body[body[:, 15] >= 0, 15] += sum(map(len, maps))
+    maps.append(np.load(name+'-maps.npy'))
+    bodies.append(body)
+maps = np.concatenate(maps)
+atlas = ctx.texture_array((1024, 1024, len(maps)), 4, maps.tobytes())
+atlas.build_mipmaps()
+atlas.anisotropy = 8
+atlas.use(1)
+program['maps'] = 1
+del maps
+noise = ctx.texture((256, 256), 1, np.random.default_rng(42).bytes(256*256))
+noise.build_mipmaps()
+noise.use(0)
+program['grain'] = 0
+program['silhouette'].value = 0
+
+
+def geometry(data):
+    return ctx.vertex_array(program, [(ctx.buffer(data.astype('f4').tobytes()), '3f 3f 3f 1f 3f 3f',
+                                       'pos', 'norm', 'rgb', 'kind', 'hub', 'uv')])
+
+
+# Tyre radius per car, front axle and rear axle share one spin angle.
+radius = [float(b[b[:, 12] > 0, 12].mean()) for b in bodies]
+cars = [geometry(b) for b in bodies]
+far = geometry(bodies[3][np.isin(bodies[3][:, 9], [2, 3, 4, 6]) | (bodies[3][:, 12] > 0)])
+road = geometry(highway())
+del bodies
+
+
+def draw(shape, move, sign=-1, color=(1, 1, 1), spin=0., yaw=0.):
+    program['yaw'].value = yaw
+    program['move'].value = tuple(map(float, move))
+    program['signY'].value = sign
+    program['paint'].value = color
+    program['spin'].value = spin
+    shape.render()
+
+
+def begin(positions, eye, vp, travel, clock):
+    buffer.clear(.55, .75, .98)
+    program['cars'].write(np.asarray(positions, 'f4').tobytes())
+    program['eye'].value = tuple(map(float, eye))
+    program['vp'].write(vp.T.astype('f4').tobytes())
+    program['travel'].value = travel
+    program['clock'].value = clock
+
+
+def finish():
+    ctx.copy_framebuffer(resolved, buffer)
+    return np.frombuffer(resolved.read(components=3, alignment=1), 'u1').reshape(h, w, 3)[::-1]
+
+
+def project(vp, point):
+    x, y, z, q = vp @ [*point, 1]
+    return (x/q+1)*w/2, (1-y/q)*h/2, q
+
+
+def lens(eye, target, angle):
+    """Camera matrix from a position, an aim point and a vertical field of view."""
+    eye, target = np.asarray(eye, float), np.asarray(target, float)
+    forward = (target-eye)/np.linalg.norm(target-eye)
+    right = np.cross(forward, [0, 0, 1])
+    right /= np.linalg.norm(right)
+    view = np.eye(4)
+    view[:3, :3] = [right, np.cross(right, forward), -forward]
+    view[:3, 3] = -view[:3, :3] @ eye
+    focal = 1/np.tan(np.deg2rad(angle)*.5)
+    return np.array([[focal*h/w, 0, 0, 0], [0, focal, 0, 0], [0, 0, -1.00008, -.2], [0, 0, -1, 0]]) @ view

@@ -54,3 +54,85 @@ jobs:
         run: python speak.py ${{ matrix.part }} ${{ matrix.take }}
       - if: always()
         run: gh release upload "voice2001-$GITHUB_RUN_ID" part*-take*
+  picture:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'film'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Tools
+        run: |
+          options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
+          sudo apt-get "${options[@]}" update -qq
+          sudo apt-get "${options[@]}" install -y -qq --no-install-recommends libegl1 libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core
+          pip install -q bpy==4.3.0 'numpy<2' scipy moderngl pillow av imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Voice takes and caption timing
+        run: |
+          for take in part0-take2 part1-take3 part2-take3 part3-take3 part4-take3; do
+            gh release download voice2001-52291865984 -p "$take.*"
+          done
+          python timeline.py
+      - name: Cars and lettering
+        run: |
+          gh release download Assets-2001 -p '*.glb'
+          gh release download assets-2005 -p 2005_bmw_m3_e46.glb
+          for font in archivo-black poppins; do
+            npm pack --silent "@fontsource/$font@5.3.1"
+            mkdir "$font" && tar xzf "fontsource-$font-5.3.1.tgz" -C "$font"
+          done
+          cp archivo-black/package/files/archivo-black-latin-400-normal.woff title.woff
+          cp poppins/package/files/poppins-latin-800-normal.woff caption.woff
+          python models.py
+      - name: Render six seconds
+        run: python film.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sommer2001-${{ matrix.part }}
+          path: sommer2001/film*.mp4
+          retention-days: 5
+          if-no-files-found: error
+  assemble:
+    needs: picture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sommer2001-*
+          path: sommer2001
+          merge-multiple: true
+      - name: Join, mix and verify
+        run: |
+          pip install -q 'numpy<2' scipy av imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          export PATH="$RUNNER_TEMP:$PATH"
+          for take in part0-take2 part1-take3 part2-take3 part3-take3 part4-take3; do
+            gh release download voice2001-52291865984 -p "$take.*"
+          done
+          python timeline.py
+          python finish.py
+          python mixdown.py
+          python finish.py Sommer-2001.mp4 Sommer-2001-ohne-Musik.mp4
+          zip -q stems.zip voice.wav cars.wav music.wav
+      - name: Publish
+        run: |
+          gh release create "sommer-2001-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --title "Deutschland · Sommer 2001" \
+            --notes "60 s · 1080 × 1920 · 30 fps. Car models: Ferrari 360 Modena and BMW M3 by Ddiaz Design (CC BY-NC-SA 4.0), Bugatti Veyron by David_Holiday (CC BY 4.0), VW Passat Variant by KrStolorz." \
+            Sommer-2001.mp4 Sommer-2001-ohne-Musik.mp4 stems.zip

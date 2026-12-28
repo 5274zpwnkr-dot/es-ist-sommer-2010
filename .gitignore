@@ -1,0 +1,6 @@
+__pycache__/
+*.glb
+*.npy
+*.mp4
+*.wav
+*.m4a

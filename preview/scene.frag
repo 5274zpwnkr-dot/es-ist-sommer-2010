@@ -83,6 +83,8 @@ void main(){
         if(K==3.)col=vec3(.028,.052,.084)+env*(.36+.44*fres)+.64*gloss;
         if(K==4.)col=vec3(.68,.015,.037)*(.67+.34*n.z)+env*.14+gloss;
         if(K==5.)col=env*.83+C*.32+gloss;
+        if(K==8.)col=col*.95+env*(.13+.2*fres)+.55*gloss;
+        if(K==9.)col=col*.7+env*.36+.6*gloss;
         if(K==6.)col=col*.86+env*.21+gloss;
         col*=.73+.27*smoothstep(.02,.42,P.z);
     }
