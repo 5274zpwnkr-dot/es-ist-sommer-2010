@@ -59,3 +59,81 @@ jobs:
         run: python speak.py ${{ matrix.part }} ${{ matrix.take }}
       - if: always()
         run: gh release upload "voice-$EPISODE-$GITHUB_RUN_ID" part*-take*
+  picture:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'film'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Tools
+        run: |
+          options=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=2)
+          sudo apt-get "${options[@]}" update -qq
+          sudo apt-get "${options[@]}" install -y -qq --no-install-recommends libegl1 libgl1-mesa-dri libegl-mesa0 fonts-dejavu-core
+          pip install -q bpy==4.3.0 'numpy<2' scipy moderngl pillow av imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Voice takes and timing
+        run: |
+          gh release download "$(python episode.py voice)" -p 'part*'
+          python timeline.py
+      - name: Cars and lettering
+        run: |
+          for car in $(python -c 'from episode import show; print(*show.sources)'); do
+            gh release download garage -p "$car.glb"
+          done
+          for font in archivo-black poppins; do
+            npm pack --silent "@fontsource/$font@5.3.1"
+            mkdir "$font" && tar xzf "fontsource-$font-5.3.1.tgz" -C "$font"
+          done
+          cp archivo-black/package/files/archivo-black-latin-400-normal.woff title.woff
+          cp poppins/package/files/poppins-latin-800-normal.woff caption.woff
+          python ../garage/models.py $(python -c 'from episode import show; print(*show.cars)')
+      - name: Render six seconds
+        run: python film.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film-${{ matrix.part }}
+          path: studio/film*.mp4
+          retention-days: 5
+          if-no-files-found: error
+  assemble:
+    needs: picture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: film-*
+          path: studio
+          merge-multiple: true
+      - name: Join, mix and verify
+        run: |
+          pip install -q 'numpy<2' scipy av imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          export PATH="$RUNNER_TEMP:$PATH"
+          gh release download "$(python episode.py voice)" -p 'part*'
+          python timeline.py
+          python finish.py
+          python mixdown.py
+          python finish.py Sommer-*.mp4
+          zip -q stems.zip voice.wav cars.wav music.wav
+      - name: Publish
+        run: |
+          gh release create "$EPISODE-$GITHUB_RUN_ID" --target "$GITHUB_SHA" --title "Deutschland · Sommer $(python episode.py year)" \
+            --notes "60 s · 1080 × 1920 · 30 fps. Car models: $(python episode.py credits)" Sommer-*.mp4 stems.zip

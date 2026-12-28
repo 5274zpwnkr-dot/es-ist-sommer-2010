@@ -92,10 +92,11 @@ void main(){
             float edge=pow(1.-facing,5.), lit=max(0.,dot(n,sun));
             float skyward=smoothstep(-.35,.9,n.z);
             float spot=pow(max(0.,dot(refl,sun)),420.), bloom=pow(max(0.,dot(refl,sun)),26.);
-            if(K==14.){
+            if(K==19.)base*=paint/.93;
+            if(K==14.||K==19.){
                 vec3 deep=base*mix(1.06,.62,pow(1.-facing,2.));
                 deep=mix(deep*deep*1.15,deep,.42+.58*skyward);
-                col=deep*(.44+.3*skyward+.46*lit)+env*(.055+.62*edge)+vec3(1.,.95,.86)*(1.5*spot+.17*bloom);
+                col=deep*(.44+.3*skyward+.46*lit)+env*(.085+.62*edge)+vec3(1.,.95,.86)*(1.5*spot+.17*bloom);
             }
             if(K==15.)col=vec3(.012,.018,.024)+env*vec3(.86,.93,1.)*(.17+.7*edge)+1.3*spot+.12*bloom;
             if(K==16.){

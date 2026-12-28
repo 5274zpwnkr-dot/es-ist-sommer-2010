@@ -5,6 +5,7 @@ Surface kinds understood by scene.frag:
 5 polished metal     6 lamp   8 glossy paint in its own colour   9 textured alloy
 Richer versions used from the 1998 film on:
 14 clear-coat paint   15 smoked glass   16 covered lamp   17 alloy   18 printed sign
+19 clear-coat paint shaded by a texture, in a colour chosen per car
 """
 import io
 import sys
@@ -94,7 +95,7 @@ def audi(obj, mat, key):
         return {'tire': (1, RUBBER, True, True), 'inner_rim': (9, None, True, True),
                 'outer_rim': (9, (.5, .52, .55), False, True), 'wheel_black': (1, BLACK, False, True),
                 'chrome_rim': (9, (.75, .77, .8), False, True)}.get(mat, (9, (.7, .72, .75), False, True))
-    return {'body': (8, (.96, .69, .03), False, False), 'chrome': (5, (.6, .62, .65), False, False),
+    return {'body': (8, (.99, .77, .045), False, False), 'chrome': (5, (.6, .62, .65), False, False),
             'window': (3, BLACK, False, False), 'black_glass': (3, BLACK, False, False),
             'black': (1, BLACK, False, False), 'rubber_trim': (1, BLACK, False, False),
             'textured_reflector': (5, (.55, .57, .6), False, False),
@@ -107,7 +108,7 @@ def audi(obj, mat, key):
 
 def porsche(obj, mat, key):
     return {'CarPaint': (8, (.72, .02, .025), False, False), 'chassis': (1, None, True, False),
-            'windows': (3, BLACK, False, False), 'Interior': (9, None, True, True)}.get(mat)
+            'material': (6, None, True, False), 'windows': (3, BLACK, False, False), 'Interior': (9, None, True, True)}.get(mat)
 
 
 def golf(obj, mat, key):
@@ -130,10 +131,15 @@ def repaint(name, mat, pixels):
     if (name, mat) in (('golf', 'Extra20091Mtl'), ('golf', 'Extra20111Mtl')):
         green = (x[:, :, 1] >= x[:, :, 0]) & (np.ptp(x, axis=2) < 70)
         x[green] = x[green].mean(1, keepdims=True)*np.array([.98, 1, 1.03])
+    if (name, mat) == ('golf', 'Extra20051Mtl'):
+        x *= np.where(x.mean(2, keepdims=True) > 90, 1.3, 1)    # brighter wheel covers
     if (name, mat) == ('golf', 'Extra20171Mtl'):
         x[60:965, 92:985] = 240
         x[60:965, 40:92] = 29, 63, 156
     if (name, mat) == ('porsche', 'chassis'):
+        unit = x[90:440, 690:1024]                   # chrome inside the headlights, not porcelain
+        grey = np.ptp(unit, axis=2) < 24
+        unit[grey] = 255*(unit[grey]/255)**2.3*np.array([.8, .83, .88])
         lens = x[50:98, 24:232]                      # amber indicator above the red tail light
         pale = np.ptp(lens, axis=2) < 24
         lens[pale] = lens[pale].mean(1, keepdims=True)/255*np.array([255, 150, 62])
@@ -143,6 +149,9 @@ def repaint(name, mat, pixels):
             stripe = across > d-c-17 if b > 400 else across < 17
             area[:] = 240
             area[:, stripe] = 29, 63, 156
+    if (name, mat) == ('porsche', 'material'):
+        x *= 1.7
+        pixels[:, :, 3] = np.where(x.max(2) > 40, 255, 0)
     pixels[:, :, :3] = x.clip(0, 255)
     return pixels
 
@@ -309,7 +318,9 @@ def texture(material):
         nodes.extend(link.from_node for i in node.inputs for link in i.links)
 
 
-def export(name):
+def export(garage_name):
+    # 'traffic' is the same Golf without its signs, in whatever colour the film asks for.
+    name = 'golf' if garage_name == 'traffic' else garage_name
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if bpy.ops.import_scene.gltf(filepath=files[name]) != {'FINISHED'}:
         raise ValueError('Cannot import '+name)
@@ -419,14 +430,17 @@ def export(name):
         car = plates(car, layers, ((-1, .375, .26, .056), (1, .69, .17, .07)))
     if name == 'golf':
         car[:, 0] *= .905                # this model is drawn too wide
-        car = school(car, layers)
+        if garage_name == 'golf':
+            car = school(car, layers)
     if name in ('audi', 'porsche', 'golf'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
+    if garage_name == 'traffic':
+        car[car[:, 9] == 14, 9] = 19
     assert np.isfinite(car).all() and np.ptp(car[:, 1]) < 5.2, np.ptp(car, axis=0)
-    np.save(name+'.npy', car.astype('f4'))
-    np.save(name+'-maps.npy', np.stack(list(layers.values())))
-    print(name, len(car)//3, 'triangles', len(layers), 'maps', 'size', np.ptp(car[:, :3], axis=0).round(3),
+    np.save(garage_name+'.npy', car.astype('f4'))
+    np.save(garage_name+'-maps.npy', np.stack(list(layers.values())))
+    print(garage_name, len(car)//3, 'triangles', len(layers), 'maps', 'size', np.ptp(car[:, :3], axis=0).round(3),
           'hubs', hubs, flush=True)
 
 
