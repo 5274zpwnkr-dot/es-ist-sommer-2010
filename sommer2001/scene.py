@@ -20,7 +20,8 @@ buffer = ctx.simple_framebuffer((w, h), components=3, samples=4)
 resolved = ctx.simple_framebuffer((w, h), components=3)
 buffer.use()
 
-names = ('ferrari', 'veyron', 'passat', 'bmw')
+# Hero, challenger, winner and background traffic, by garage name.
+names = tuple(os.getenv('CARS', 'ferrari,veyron,passat,bmw').split(','))
 paint = {'silver': (.57, .595, .62), 'white': (.95, .95, .93), 'black': (.06, .07, .09),
          'green': (.07, .2, .16), 'blue': (.1, .2, .44), 'red': (.55, .06, .06), 'grey': (.34, .37, .41)}
 traffic_paint = [paint[c] for c in ('blue', 'grey', 'green', 'white', 'black', 'red')]

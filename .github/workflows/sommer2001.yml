@@ -115,7 +115,7 @@ jobs:
           cp archivo-black/package/files/archivo-black-latin-400-normal.woff title.woff
           cp poppins/package/files/poppins-latin-800-normal.woff caption.woff
           curl -sSfL --retry 3 -o caption-cs.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBold.ttf
-          python models.py
+          python ../garage/models.py ferrari veyron passat bmw
       - name: Render six seconds
         run: python film.py ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
