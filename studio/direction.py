@@ -39,7 +39,7 @@ def track(t):
 h, r, g = show.roofs
 # start, car, camera from -> to, aim from -> to, vertical field of view, shutter samples
 shots = [
-    (0, 0, (13, -52, 62), (3.2, -17, 9), (-3, 12, 0), (.2, 3, .5), 60, 1),
+    (0 if not hasattr(show, 'opening') else at('year')-.15, 0, (13, -52, 62), (3.2, -17, 9), (-3, 12, 0), (.2, 3, .5), 60, 1),
     (at('road')-.12, 0, (-1.2, 21, 7.5), (.8, 11.5, 2.2), (.4, 0, .4), (0, .3, .5), 54, 1),
     (at('autobahn')-.1, 0, (2.9, -6.6, .7), (1.2, -6.0, 1.3), (0, -.3, .6), (0, -.6, .7), 55, 2),
     (at('hero')-.1, 0, (2.5, 7.0, 1.3), (.5, 5.5, .72), (0, .6, .6), (0, 1.5, .56), 54, 2),
@@ -67,6 +67,9 @@ shots = [
     (at('but')-.65, 1, (1.9, 7.4, 1.0), (.4, 6.0, .75), (0, 0, .6), (0, .5, .56), 50, 2),
     (at('must')-.3, 1, (-1.16, -.2, 1.0), (-1.18, -.75, .95), (-.2, -20, .95), (-.25, -13, .8), 47, 2),
     (at('right')-.1, 1, (1.2, -25, 18), (2.2, -18, 16), (1.6, -4, 0), (1.7, -1, 0), 58, 1),
+]
+# How the winner is shown; an episode can bring its own opening and ending.
+ending = [] if hasattr(show, 'ending') else [
     (pass2+.35, 2, (2.2, 9.4, 1.4), (.9, 6.8, .95), (0, .1, .86), (0, .5, .84), 50, 2),
     (at('winner')-.25, 2, (.3, 5.9, 1.05), (-.15, 5.0, .9), (0, 1.4, .86), (0, 1.8, .84), 48, 2),
     (at('winner.model')-.1, 2, (5.6, 5.0, 1.5), (6.7, .2, 1.05), (0, .3, .8), (0, 0, .8), 56, 3),
@@ -79,6 +82,9 @@ shots = [
     (at('belongs')+.3, 2, (.05, .45, g+.16), (-.1, .45, g+.12), (0, 18, .5), (0, 26, .6), 61, 1),
     (at('forever')-.3, 2, (.9, -8.2, 1.4), (.2, -66, 33), (0, 0, .9), (1.2, -9, 0), 50, 1),
 ]
+shots = [*getattr(show, 'opening', []), *shots]+(show.ending(at, pass2) if hasattr(show, 'ending') else ending)
+# A shorter script leaves less room: skip a shot whose moment coincides with the next one.
+shots = [row for row, after in zip(shots, [*shots[1:], (length,)]) if after[0]-row[0] > .05]
 cuts = [row[0] for row in shots]+[length]
 assert min(np.diff(cuts)) > .4, [(round(c, 2), round(d, 2)) for c, d in zip(cuts, np.diff(cuts)) if d <= .4]
 
@@ -87,7 +93,7 @@ def setup(t):
     i = bisect_right(cuts, t)-1
     begin, car, a, b, c, d, angle, samples = shots[i]
     f = (t-begin)/(cuts[i+1]-begin)
-    if i == 0:
+    if a[2] == 62:                      # the drop from the sky
         f = 1-(1-f)**1.55
     if i == len(shots)-1:
         f = smooth(f)

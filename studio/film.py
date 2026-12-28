@@ -60,7 +60,7 @@ def picture(t, vp, eye, focus, section):
     cars[list(obstructing(section)), 1] = -900.
     s.begin(cars, eye, vp, travel, t)
     for i, pos in enumerate(cars):
-        if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6:
+        if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6 and focus != 2:
             continue
         x, y, q = s.project(vp, pos)
         pad = 4700*s.scale/max(q, 1)
@@ -68,7 +68,8 @@ def picture(t, vp, eye, focus, section):
             continue
         if i < 3:
             yaw = -(track(t+.01)[i, 0]-track(t-.01)[i, 0])/.02/speed
-            s.draw(s.cars[i], pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw)
+            hidden = i == 2 and t < pass1+.6
+            s.draw(s.teaser if hidden else s.cars[i], pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw)
         else:
             s.draw(s.far if q > 32 else s.cars[3], pos, -1 if i < 9 else 1, s.traffic_paint[i % 6], t*100)
     # The roadside is finite; recentre it only on a cut.

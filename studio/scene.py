@@ -45,6 +45,7 @@ noise.build_mipmaps()
 noise.use(0)
 program['grain'] = 0
 program['silhouette'].value = 0
+program['detail'].value = 1.
 
 
 def geometry(data):
@@ -69,6 +70,11 @@ def undergrowth():
             rows += [(*p, -side, 0, .3, .12, .2, .085, 13, 0, 0, 0, 0, 0, -1) for p in (a, b, c, c, d, a)]
     return np.array(rows, 'f4')
 
+
+# For an opening that gives nothing away: a tail on its antenna and no car.
+tail = bodies[2].reshape(-1, 3, 16)
+tail = tail[(tail[:, 0, 9] == 20) | ((tail[:, :, 2] > 1.7) & (abs(tail[:, :, 0]) < .03) & (tail[:, :, 1] > 1.6)).all(1)]
+teaser = geometry(tail.reshape(-1, 16)) if len(tail) else None
 
 road = geometry(np.concatenate((highway(), undergrowth())))
 del bodies

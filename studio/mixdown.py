@@ -14,6 +14,7 @@ from episode import show  # noqa: E402
 from timeline import build  # noqa: E402
 
 bar = 240/138
+lift = getattr(show, 'lift', 22)          # the bar where the winner takes over
 drop = 4.
 grid = lambda k: drop+k*bar  # noqa: E731   bar 12 lands exactly on the rival's name
 
@@ -144,7 +145,7 @@ def music():
     keys, lead, kit, low = empty(), empty(), empty(), empty()
     chords, hook = show.chords, show.hook
     six = bar/16
-    calm = {-3, -2, -1, 9, 10, 11, 20, 21, 30, 31, 32}
+    calm = {-3, -2, -1, 9, 10, 11, lift-2, lift-1, 30, 31, 32}
     for k in range(-3, 32):
         root, chord = chords[k % 4]
         start, soft = grid(k), k in calm
@@ -159,7 +160,7 @@ def music():
             m = chord[show.arpeggio[s % 4]]+12*(s % 3 == 2)+12
             q = clock(.2)
             put(lead, start+s*six, saw(q, m, opening, (0,))[:, 0]*np.exp(-q*17)*fade(q, .003, .03)*.34, .55*(-1)**s)
-        if 12 <= k < 20 or 22 <= k < 30:
+        if 12 <= k < lift-2 or lift <= k < 30:
             for s, m, long in hook[k % 4]:
                 q = clock(long*six+.12)
                 lay(lead, start+s*six, saw(q, m, 3000)*(fade(q, .008, .12)*np.exp(-q*.9))[:, None]*.44)
@@ -184,7 +185,7 @@ def music():
                 q = clock(.24)
                 hit = sum(np.exp(-np.maximum(q-d, 0)*85)*(q > d) for d in (0, .011, .022))+.35*np.exp(-15*q)
                 put(kit, beat, .5*noise(q, 900, 7000)*hit*fade(q, .002), 0)
-    for k in (0, 12, 22):               # rising noise and snare roll into each drop, then a crash
+    for k in (0, 12, lift):               # rising noise and snare roll into each drop, then a crash
         q = clock(bar*1.5)
         put(kit, grid(k)-bar*1.5, noise(q, 1500, 9000)*(q/q[-1])**2.4*.34*fade(q, .01, .02))
         for s in range(16):
@@ -218,5 +219,5 @@ if __name__ == '__main__':
     spoken = level(spoken)*db(-16)
     for name, track in (('voice', spoken), ('cars', cars), ('music', tune)):
         save(name, track)
-    print_mix(f'Sommer-{show.year}', [spoken, cars, tune])
-    print_mix(f'Sommer-{show.year}-ohne-Musik', [spoken, cars])
+    print_mix(getattr(show, 'title', f'Sommer-{show.year}'), [spoken, cars, tune])
+    print_mix(getattr(show, 'title', f'Sommer-{show.year}')+'-ohne-Musik', [spoken, cars])

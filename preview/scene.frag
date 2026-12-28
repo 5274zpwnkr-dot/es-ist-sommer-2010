@@ -3,7 +3,7 @@ uniform vec3 eye, paint;
 uniform vec3 cars[16];
 uniform sampler2D grain;
 uniform sampler2DArray maps;
-uniform float travel, clock;
+uniform float travel, clock, detail;
 uniform int silhouette;
 in vec3 P,N,C,UV;
 flat in float K;
@@ -38,6 +38,7 @@ void main(){
         if(x< -2.35 || x>12.2){
             col=mix(vec3(.33,.48,.17),vec3(.76,.79,.33),patch*.68+rough*.25);
             if(x>15.)col*=.72+.24*noise2(uv*.001);
+            col*=1.+detail*exp(-dist*.02)*(.5*(noise2(uv*vec2(.21,.05))-.5));
         } else {
             float line=max(stripe(x+1.85,.106,aa),stripe(x-9.25,.106,aa));
             float dash=abs(mod(y,18.)-9.);
@@ -46,6 +47,10 @@ void main(){
             float track=abs(abs(mod(x+1.85,3.7)-1.85)-.77);
             float asphalt=.29+.12*rough+.065*patch-.028*exp(-track*track*6.);
             asphalt+=.16*pow(1.-abs(d.z),8.);
+            // Finer surface from the holiday episode on: chippings, mended seams, oil in the middle of the lane.
+            float close=detail*exp(-dist*.055);
+            asphalt+=close*(.075*(noise2(uv*vec2(.31,.045))-.5)+.05*(noise2(uv*vec2(.9,.12))-.5));
+            asphalt-=detail*(.03*exp(-pow((mod(x+1.85,3.7)-1.85)*2.6,2.))+.05*stripe(mod(x+1.62,3.7),.012,aa)*exp(-dist*.02));
             col=mix(vec3(asphalt)*vec3(.94,.965,1.),vec3(.99,.985,.939),line);
             float shadow=1.;
             for(int i=0;i<16;i++){
@@ -63,6 +68,10 @@ void main(){
     } else if(K==13.){
         vec2 p=vec2(P.x+P.y+travel,P.z);
         col*=.64+.44*max(0.,dot(n,sun))+.26*noise2(p*.019);
+        // Leaves: a finer pattern, darker towards the trunk and warm where the sun comes through.
+        float leaf=noise2(p*.061)*.6+noise2(p*.15+.3)*.4-.5;
+        col*=1.+detail*(.62*leaf*exp(-dist*.012)+.10*smoothstep(1.,9.,P.z)-.07);
+        col+=detail*vec3(.045,.05,.0)*smoothstep(.1,.35,leaf)*max(0.,dot(n,sun));
     } else {
         vec3 refl=reflect(d,n);
         float facing=clamp(-dot(d,n),0.,1.);
@@ -105,6 +114,8 @@ void main(){
             }
             if(K==17.)col=base*base*(.4+.25*skyward+.45*lit)+env*(.16+.4*edge)+.8*spot+.2*bloom;
             if(K==18.)col=base*(.86+.14*lit);
+            if(K==21.)col=base*vec3(.60,.66,.72)+env*(.10+.5*edge)+.5*spot;
+            if(K==20.)col=base*(.5+.28*skyward+.5*lit)+vec3(.05,.035,.02)*edge;
         }
         col*=.73+.27*smoothstep(.02,.42,P.z);
     }

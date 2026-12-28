@@ -5,7 +5,8 @@ Surface kinds understood by scene.frag:
 5 polished metal     6 lamp   8 glossy paint in its own colour   9 textured alloy
 Richer versions used from the 1998 film on:
 14 clear-coat paint   15 smoked glass   16 covered lamp   17 alloy   18 printed sign
-19 clear-coat paint shaded by a texture, in a colour chosen per car
+19 clear-coat paint shaded by a texture, in a colour chosen per car   20 fur that swings in the wind
+21 a picture seen through tinted glass
 """
 import io
 import sys
@@ -19,9 +20,9 @@ RUBBER = (.075, .08, .09)
 
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
-         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb'}
+         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -118,6 +119,13 @@ def golf(obj, mat, key):
             'Extra20171Mtl': (1, None, True, False), 'Extra20131Mtl': (1, BLACK, False, False),
             'Extra20051Mtl': (9, None, True, True), 'Extra21Mtl': (3, BLACK, False, False),
             'Extra20141Mtl': (6, None, True, False)}.get(mat)
+
+
+def holiday(obj, mat, key):
+    """The family Passat: same estate, richer paint."""
+    if mat == 'Paint':
+        return 8, (.60, .625, .65), False, False
+    return passat(obj, mat, key)
 
 
 def repaint(name, mat, pixels):
@@ -265,6 +273,197 @@ def school(car, layers):
     return np.concatenate((car, np.array(out, 'f4')))
 
 
+def gear(path, reduce=1.):
+    """Another downloaded model as (triangles x 3 x position+normal+uv, material name per triangle, texture)."""
+    known = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    parts, names, picture = [], [], None
+    for obj in [o for o in bpy.data.objects if o not in known and o.type == 'MESH']:
+        if reduce < 1:
+            shrink = obj.modifiers.new('shrink', 'DECIMATE')
+            shrink.ratio = reduce
+        mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        mesh.calc_loop_triangles()
+        world = np.array(obj.matrix_world)
+        for tri in mesh.loop_triangles:
+            for loop, vertex in zip(tri.loops, tri.vertices):
+                n = np.linalg.inv(world[:3, :3]).T @ np.array(mesh.corner_normals[loop].vector)
+                uv = mesh.uv_layers.active.data[loop].uv if mesh.uv_layers else (0, 0)
+                parts.append((*(world @ [*mesh.vertices[vertex].co, 1])[:3], *(n/max(np.linalg.norm(n), 1e-9)), *uv))
+            names.append(obj.active_material.name.split('.')[0])
+        picture = picture or texture(obj.active_material)
+    return np.array(parts, 'f4').reshape(-1, 3, 8), np.array(names), picture
+
+
+def tube(a, b, radius, color, kind=1, sides=8):
+    a, b = np.array(a, float), np.array(b, float)
+    along = (b-a)/np.linalg.norm(b-a)
+    u = np.cross(along, [0, 0, 1] if abs(along[2]) < .9 else [1, 0, 0])
+    u /= np.linalg.norm(u)
+    v = np.cross(along, u)
+    ring = [np.cos(k*2*np.pi/sides)*u+np.sin(k*2*np.pi/sides)*v for k in range(sides+1)]
+    out = []
+    for m, n in zip(ring, ring[1:]):
+        for end, d in ((a, m), (b, m), (b, n), (b, n), (a, n), (a, m)):
+            out.append([*(end+d*radius), *d, *color, kind, 0, 0, 0, 0, 0, -1])
+    return out
+
+
+def foxtail(root, long=.62):
+    """Fur: thousands of fine hairs along a tapering tail. Kind 20 swings in the wind, more towards the tip."""
+    rng = np.random.default_rng(1998)
+    out, count = [], 9000
+    f = rng.uniform(0, 1, count)**.85
+    turn = rng.uniform(0, 2*np.pi, count)
+    # Slim at the string, full in the middle, pointed at the end.
+    full = .014+.082*np.sin(np.pi*np.clip(f, 0, 1)**.72)**.8
+    for a, t, r in zip(f, turn, full):
+        side = np.array([np.cos(t), 0, np.sin(t)])
+        base = np.array([0, a*long, 0])+side*r*rng.uniform(.05, .55)
+        tip = base+side*r*rng.uniform(.35, .75)+np.array([0, rng.uniform(.05, .12), 0])
+        across = np.cross(side, [0, 1, 0])*rng.uniform(.0022, .0045)
+        shade = rng.uniform(.72, 1.16)
+        fur = np.array([.86, .36, .07]) if a < .8 else np.array([.97, .93, .86])
+        if .68 < a < .9:
+            blend = np.clip((a-.74+rng.uniform(-.05, .05))/.12, 0, 1)
+            fur = np.array([.62, .22, .05])*(1-blend)+np.array([.97, .93, .86])*blend
+        for point, n, dark, reach in ((base-across, side, .62, a), (base+across, side, .62, a), (tip, side, 1.08, a+.1)):
+            out.append([*(np.array(root)+point), *n, *np.clip(fur*shade*dark, 0, 1), 20, reach, 0, 0, 0, 0, -1])
+    # A solid core, so no road shows between the hairs.
+    rings = [(a, .012+.03*np.sin(np.pi*a**.72)**.8) for a in np.linspace(0, .97, 15)]
+    for (a, r), (b, q) in zip(rings, rings[1:]):
+        for k in range(10):
+            c, d = (np.array([np.cos(x), 0, np.sin(x)]) for x in (k*np.pi/5, (k+1)*np.pi/5))
+            fur = (.55, .2, .04) if a < .78 else (.86, .8, .72)
+            for m, w, z in ((c, r, a), (d, r, a), (d, q, b), (d, q, b), (c, q, b), (c, r, a)):
+                out.append([*(np.array(root)+m*w+[0, z*long, 0]), *m, *fur, 20, z, 0, 0, 0, 0, -1])
+    return out
+
+
+def child(hair, skin, shirt, style):
+    """A cheeky face pressed against the window, drawn in the flat style of the film."""
+    im = Image.new('RGBA', (1024, 1024))
+    pen = ImageDraw.Draw(im)
+    pen.rounded_rectangle((250, 800, 774, 1100), 150, fill=shirt)
+    if style == 'plaits':
+        for x in (190, 834):
+            pen.ellipse((x-85, 480, x+85, 800), fill=hair)
+    pen.ellipse((212, 120, 812, 720), fill=hair)
+    pen.ellipse((190, 430, 290, 560), fill=skin)
+    pen.ellipse((734, 430, 834, 560), fill=skin)
+    pen.ellipse((242, 210, 782, 860), fill=skin)
+    pen.pieslice((226, 130, 798, 640), 180, 360, fill=hair)
+    if style == 'fringe':
+        for x in range(262, 762, 100):
+            pen.ellipse((x, 320, x+104, 450), fill=hair)
+    if style == 'cap':
+        pen.pieslice((206, 90, 818, 680), 180, 360, fill='#D3121C')
+        pen.rounded_rectangle((180, 360, 844, 430), 34, fill='#A80E16')
+    for x in (400, 624):
+        pen.ellipse((x-62, 470, x+62, 610), fill='white')
+        pen.ellipse((x-26, 510, x+34, 582), fill='#191B22')
+    pen.ellipse((478, 590, 546, 646), fill=tuple(int(c*.86) for c in skin))
+    pen.pieslice((388, 590, 636, 800), 0, 180, fill='#5A1218')
+    pen.rounded_rectangle((452, 716, 572, 856), 58, fill='#F0647C')
+    for x, d in ((110, 1), (914, -1)):             # palms against the glass
+        pen.ellipse((x-82, 740, x+82, 910), fill=skin)
+        for k in range(4):
+            pen.rounded_rectangle((x-80+k*42, 640+abs(k-1.5)*16, x-46+k*42, 800), 17, fill=skin)
+        pen.line((x+d*64, 830, x+d*124, 770), fill=skin, width=36)
+    pen.rectangle((0, 1000, 1024, 1024), fill=(0, 0, 0, 0))
+    return np.asarray(im)[::-1]
+
+
+def children(car, layers):
+    """Two behind the rear doors on each side and one waving out of the back."""
+    looks = [((94, 54, 28), (244, 196, 160), '#2F7FD0', 'fringe'), ((232, 178, 70), (250, 208, 176), '#E9508A', 'plaits'),
+             ((60, 38, 24), (232, 180, 142), '#F2B418', 'cap')]
+    first = len(layers)
+    for k, look in enumerate(looks):
+        layers[f'child {k}'] = child(*look)
+    out = []
+
+    def stick(pane, middle, across, half, slot):
+        n = np.median(pane[:, 3:6], axis=0)
+        n /= np.linalg.norm(n)
+        across = np.array(across, float)-n*np.dot(across, n)
+        across /= np.linalg.norm(across)
+        up = np.cross(n, across)
+        up *= np.sign(up[2])
+        near = pane[np.argsort(((pane[:, :3]-middle)**2).sum(1))[:200]]
+        middle = middle+n*(np.quantile((near[:, :3]-middle) @ n, .8)+.012)
+        for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
+            out.append([*(middle+across*a*half+up*b*half), *n, 1, 1, 1, 21, 0, 0, 0, (a+1)/2, (b+1)/2, slot])
+
+    for side in (-1, 1):
+        pane = car[(car[:, 9] == 3) & (car[:, 0]*side > .4) & (car[:, 3]*side > .5)]
+        for y, k in ((.50, 0), (1.27, 1)):
+            near = pane[abs(pane[:, 1]-y) < .4]
+            x = float(np.median(near[:, 0]))
+            stick(near, np.array([x, y, 1.125]), (0, 1, 0), .155, first+k)
+    glass = car[(car[:, 9] == 3) & (car[:, 1] > 1.6) & (car[:, 4] > .3) & (abs(car[:, 0]) < .62)]
+    height = 1.12
+    y = np.interp(height, *zip(*sorted((float(c), float(b)) for b, c in glass[:, 1:3])))
+    stick(glass, np.array([-.30, y, height]), (1, 0, 0), .17, first+2)
+    return np.concatenate((car, np.array(out, 'f4')))
+
+
+def luggage(car, layers):
+    """Roof box, two bicycles, the antenna with its foxtail."""
+    tri = car.reshape(-1, 3, 16)       # the model's own stubby antenna makes way
+    stub = (abs(tri[:, :, 0]) < .12).all(1) & (tri[:, :, 1] > 1.2).all(1) & (tri[:, :, 2] > 1.42).all(1) & (tri[:, 0, 9] == 1)
+    print('old antenna', stub.sum(), 'triangles')
+    car = tri[~stub].reshape(-1, 16)
+    solid = car[(car[:, 9] == 8) & (car[:, 5] > .8) & (abs(car[:, 0]) < .45)]
+    roof = lambda y: float(solid[abs(solid[:, 1]-y) < .25, 2].max())
+    out = []
+
+    def add(tri, kind, color, slot=-1):
+        block = np.zeros((len(tri)*3, 16), 'f4')
+        block[:, :6] = tri.reshape(-1, 8)[:, :6]
+        block[:, 6:9], block[:, 9], block[:, 13:15], block[:, 15] = color, kind, tri.reshape(-1, 8)[:, 6:], slot
+        out.extend(block)
+
+    level = roof(.3)+.075
+    for y in (-.35, .85):
+        out.extend(tube((-.57, y, level-.03), (.57, y, level-.03), .015, (.13, .14, .16)))
+        for x in (-.535, .535):
+            out.extend(tube((x, y, roof(y)-.03), (x, y, level-.03), .022, BLACK))
+
+    def place(tri, turn, size, middle, bottom):
+        """Turn about the vertical, scale to a length along the car, then stand it on a height."""
+        tri = tri.copy()
+        c, s = np.cos(turn), np.sin(turn)
+        spin = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+        for k in (0, 3):
+            tri[:, :, k:k+3] = tri[:, :, k:k+3] @ spin.T
+        flat = tri[:, :, :3].reshape(-1, 3)
+        low, high = flat.min(0), flat.max(0)
+        grow = np.array(size) if np.ndim(size) else np.full(3, size/(high-low)[1])
+        tri[:, :, :3] = (tri[:, :, :3]-[(low[0]+high[0])/2, (low[1]+high[1])/2, low[2]])*grow+[*middle, bottom]
+        return tri
+
+    box, kinds, _ = gear('roofbox.glb')
+    metre = .0254                       # drawn in inches; made narrower, as sold for estates
+    middle = box[:, :, :3].mean(1)
+    lettering = (kinds == 'Hard_Rough_Plastic_Black_1') & (middle[:, 2] > 8.2)
+    box, kinds = box[~lettering], kinds[~lettering]
+    box = place(box, -np.pi/2, (metre*.68, metre*1.12, metre*.98), (-.31, .22), level-.105)
+    for word, kind, color in (('Black', 1, (.07, .075, .085)), ('Grey', 8, (.17, .185, .21)), ('Red', 8, (.6, .02, .03))):
+        add(box[np.char.find(kinds, word) >= 0], kind, color)
+    for path, x, turn, ratio in (('bike-red.glb', .13, np.pi/2, .7), ('bike-white.glb', .47, -np.pi/2, .3)):
+        bike, _, image = gear(path, ratio)
+        layers[path] = np.asarray(Image.open(io.BytesIO(image.packed_file.data)).convert('RGBA')
+                                  .resize((1024, 1024), Image.Resampling.LANCZOS))[::-1].copy()
+        add(place(bike, turn, 1.72, (x, .25), level-.01), 1, (1, 1, 1), len(layers)-1)
+    # Whip antenna at the back of the roof, bent by the wind; the tail hangs from its tip.
+    y = 1.62
+    foot, bend, tip = (0, y, roof(y)-.01), (0, y+.11, roof(y)+.36), (0, y+.30, roof(y)+.62)
+    out.extend(tube(foot, bend, .006, BLACK)+tube(bend, tip, .0045, BLACK)+foxtail(tip))
+    print('roof', round(level, 3), 'antenna tip', np.round(tip, 3), 'extra triangles', len(out)//3)
+    return np.concatenate((car, np.array(out, 'f4')))
+
+
 def plates(car, layers, spots):
     """Blank German plates: spots are (front -1 or rear 1, middle height, half width, half height)."""
     layers['number plate'] = plate()[::-1]
@@ -393,7 +592,7 @@ def export(garage_name):
     origin[2] = tyres[:, 2].min()
     car[:, :3] = (car[:, :3]-origin)*scale
     car = keep(name, car, list(layers))
-    if name == 'passat':
+    if name in ('passat', 'holiday'):
         front = -1.345
         rear = car[car[:, 12] > 0].copy()
         middle = (rear[:, 1].min()+rear[:, 1].max())/2
@@ -407,18 +606,22 @@ def export(garage_name):
         car[own, 11:13] = 0
         car[own, 10:13] = 0, (low[1]+high[1])/2, (low[2]+high[2])/2
         hubs[axle] = [round(float(q), 3) for q in (*car[own, 11:13][0], high[0], high[2]-low[2])]
-    if name == 'passat':
+    if name in ('passat', 'holiday'):
         glass = car[(car[:, 9] == 3) & (car[:, 1] > 1.75) & (abs(car[:, 0]) < .62)
                     & (car[:, 4] > .3) & (car[:, 5] > 0)]
         # Lay the sign flat on the lower left of the rear window, just proud of the glass.
-        n = np.median(glass[:, 3:6], axis=0)
+        here = glass if name == 'passat' else glass[abs(glass[:, 0]-.36) < .2]
+        n = np.median(here[:, 3:6], axis=0)
         n /= np.linalg.norm(n)
         across = np.array([1., 0, 0])
+        if name == 'holiday':              # follow the curve of the glass
+            across = across-n*n[0]
+            across /= np.linalg.norm(across)
         up = np.cross(n, across)
         up *= np.sign(up[2])
         height = 1.13
         depth = np.interp(height, *zip(*sorted((float(z), float(y)) for y, z in glass[:, 1:3])))
-        middle = np.array([.36, depth, height])+n*.085
+        middle = np.array([.36, depth, height])+n*(.085 if name == 'passat' else .035)
         quad = []
         for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
             quad.append([*(middle+across*a*.17+up*b*.17), *n, 1, 1, 1, 6, 0, 0, 0,
@@ -432,9 +635,13 @@ def export(garage_name):
         car[:, 0] *= .905                # this model is drawn too wide
         if garage_name == 'golf':
             car = school(car, layers)
-    if name in ('audi', 'porsche', 'golf'):
+    if name == 'holiday':
+        car = children(luggage(car, layers), layers)
+    if name in ('audi', 'porsche', 'golf', 'holiday'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
+    if name == 'holiday':
+        car[car[:, 15] == list(layers).index('sticker'), 9] = 18
     if garage_name == 'traffic':
         car[car[:, 9] == 14, 9] = 19
     assert np.isfinite(car).all() and np.ptp(car[:, 1]) < 5.2, np.ptp(car, axis=0)

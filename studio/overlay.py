@@ -50,11 +50,11 @@ def pill(value, scale):
 # A panel stays until the next one, or until the picture moves on.
 order = list(show.panels)
 until = {'hero.sprint': at('sudden')-.75, 'rival.sprint': at('yield')-.2, 'winner.power': at('gag')-.35,
-         'gag2': at('lane')-.35, 'lane': at('forever')-.3}
+         'gag2': at('lane')-.35, 'lane': at('forever')-.3, **getattr(show, 'until', lambda at: {})(at)}
 panels = []
 for key, after in zip(order, order[1:]+[None]):
     rows = [(at(cue)-(.1 if j == 0 else 0), label, value) for j, (cue, label, value) in enumerate(show.panels[key])]
-    panels.append((min(rows[0][0], at(key)-.1), until.get(key) or at(after)-.1, rows))
+    panels.append((min(rows[0][0], at(key)-.1), until.get(key) or (at(after)-.1 if after else 60.), rows))
 
 
 def overlay(frame, t):
@@ -72,8 +72,11 @@ def overlay(frame, t):
                 im.putalpha(im.getchannel('A').point(lambda a: a*f))
             frame.paste(im, (int((20+shift)*scale-pad), int((y+dy)*scale)), im)
 
-    if t < at('road')-.12:
-        row(-.12, 108, 'DEUTSCHLAND', 'SOMMER '+show.year, 43)
+    title = at('year')-.15 if hasattr(show, 'opening') else -.12
+    if t < title:
+        row(-.12, 108, *show.teaser, 32)
+    elif t < at('road')-.12:
+        row(title, 108, 'DEUTSCHLAND', 'SOMMER '+show.year, 43)
     for first, end, rows in panels:
         if first <= t < end:
             for j, (since, label, value) in enumerate(rows):

@@ -4,14 +4,18 @@ Every caption is (shown, spoken) or (shown, spoken, cue); cameras, panels and so
 """
 year = '1998'
 seed = 1998
-cars = ['audi', 'porsche', 'golf', 'traffic']           # hero, rival, winner, background traffic
+cars = ['audi', 'porsche', 'holiday', 'traffic']           # hero, rival, winner, background traffic
 sources = {'audi': '9ce3220522c547eba9d36ca7a37699c3', 'porsche': '537f06116f1f40d7bc0de28a7ab653da',
-           'golf': '3e40ac80ec044394999715a18e2dbe33'}          # Sketchfab models
-credits = ('Audi S4 by outpiston and Porsche 911 Carrera by Ddiaz Design (CC BY-NC-SA 4.0), '
-           'Volkswagen Golf IV by vasilebetivu62 (CC BY 4.0)')
+           'golf': '3e40ac80ec044394999715a18e2dbe33', 'holiday': '7d552961613347118410a98ae9083a6e',
+           'roofbox': '32331d6073bc409fb9329b42fb8e3bed', 'bike-red': '577376dfd2f142359dbac143a49a2489',
+           'bike-white': 'd5c7ab157aa84eb08e2deaee6165e764'}          # Sketchfab models
+credits = ('Audi S4 by outpiston and Porsche 911 Carrera by Ddiaz Design (CC BY-NC-SA 4.0), VW Passat Variant by '
+           'KrStolorz, VW Golf IV by vasilebetivu62, roof box by ProtoTech Workbench, bicycles by patrakeevasveta and '
+           'Saushkin (CC BY 4.0)')
+title = 'Sommer-1998-Passat'
 speed = 240                                          # km/h, spoken by the narrator
-voice = 'voice-sommer1998-52339682119'            # release with the recorded takes
-takes = [1, 3, 2, 3, 1]
+voice = 'voice-sommer1998passat-52376814583'      # release with the recorded takes
+takes = [1, 1, 1, 1, 3]
 
 # Five recordings of a few lines each: (line, words).
 script = [
@@ -62,17 +66,56 @@ panels = {
     'rival.engine': [('rival.engine', 'MOTOR', '6-ZYL. BOXER'), ('rival.size', 'HUBRAUM', '3.387 cm³')],
     'rival.stats': [('rival.power', 'LEISTUNG', '300 PS'), ('rival.torque', 'DREHMOMENT', '350 Nm')],
     'rival.sprint': [('rival.seconds', '0–100 KM/H', '5,2 s'), ('rival.hundred', 'TOPSPEED', '280 km/h')],
-    'winner': [('winner.name', 'VOLKSWAGEN', 'GOLF IV')],
+    'winner': [('winner.name', 'VOLKSWAGEN', 'PASSAT KOMBI')],
     'winner.engine': [('winner.engine', 'HUBRAUM', '1.896 cm³'), ('winner.fuel', 'MOTOR', 'R4 TDI')],
-    'winner.power': [('winner.power', 'LEISTUNG', '90 PS')],
-    'gag2': [('gag2', 'FAHRSTUNDE', 'NR. 1')],
-    'lane': [('lane', 'TOPSPEED', '180 km/h')],
+    'winner.power': [('winner.power', 'LEISTUNG', '110 PS')],
+    'gag': [('gag', 'GEPÄCK', 'DACHBOX')],
+    'bikes': [('bikes', 'FAHRRÄDER', '2')],
+    'kids': [('kids', 'KINDER', '3')],
+    'tail': [('tail.name', 'TUNING', 'FUCHSSCHWANZ')],
+    'lane': [('pause', 'PAUSEN', '0')],
+    'forever': [('italy', 'ZIEL', 'ITALIEN')],
 }
-bright = {'1998', '240', 'AUDI', 'PORSCHE', '300', 'GOLF', 'FAHRSCHULE'}
+bright = {'1998', '240', 'AUDI', 'PORSCHE', '300', 'PASSAT', 'FUCHSSCHWANZ', 'ITALIEN', 'ALLE'}
+teaser = ('AUTOBAHN, 1998', 'WER ÜBERHOLT ALLE?')
+
+# The winner needs more time than usual, so everything after the Porsche's entrance comes two bars earlier.
+lift = 20
+fixed = [('rival.name', 24.87), ('winner', 44.75-2*240/138), ('end', 56.45)]
+pauses = dict(year=.55, gag=.6, bikes=.4, kids=.4, baby=.4, tail=.85, lane=1., forever=.7)
+moments = {'hero.torque': ('hero.ps', .05), 'rival.size': ('rival.engine', 0.), 'rival.torque': ('rival.ps', .3)}
+
+
+def until(at):
+    return {'winner.power': at('gag')-.2, 'kids': at('baby')-.15, 'lane': at('forever')-.3}
+
+
+# Only the foxtail, never the car it belongs to.
+opening = [(0, 2, (2.75, -2.75, 1.86), (2.25, -2.5, 1.9), (0, -2.33, 2.10), (0, -2.24, 2.08), 31, 7)]
+
+
+def ending(at, pass2):
+    return [
+        (pass2+.35, 2, (2.4, 10.6, 1.7), (1.0, 7.9, 1.25), (0, .1, 1.2), (0, .5, 1.2), 52, 2),
+        (at('winner')-.25, 2, (.4, 6.9, 1.0), (-.2, 5.9, .85), (0, 1.0, 1.2), (0, 1.2, 1.2), 54, 2),
+        (at('winner.model')-.1, 2, (6.2, 5.4, 1.7), (7.5, .2, 1.3), (0, .2, 1.2), (0, 0, 1.2), 58, 3),
+        (at('winner.engine')-.1, 2, (2.0, 4.9, 1.05), (.8, 4.5, .85), (.42, 1.9, .74), (.3, 2.05, .7), 46, 2),
+        (at('winner.fuel')-.1, 2, (-1.9, -7.2, 1.0), (.6, -7.0, 1.2), (0, -.6, 1.2), (0, -.4, 1.25), 55, 2),
+        (at('winner.power')-.1, 2, (3.3, 2.9, .7), (2.6, 1.05, .42), (.75, 1.33, .42), (.75, 1.38, .32), 52, 6),
+        (at('gag')-.2, 2, (3.5, 2.7, 2.6), (2.7, 1.5, 2.25), (.3, 0, 1.75), (.3, -.1, 1.72), 44, 5),
+        (at('bikes')-.15, 2, (-4.3, 1.5, 2.1), (-3.8, -.9, 2.0), (-.3, -.25, 2.0), (-.3, -.25, 2.0), 44, 7),
+        (at('kids')-.15, 2, (3.7, -1.7, 1.4), (3.3, -1.0, 1.25), (.6, -.88, 1.16), (.6, -.88, 1.14), 43, 6),
+        (at('baby')-.15, 2, (-.9, -5.7, 1.5), (-.62, -4.7, 1.35), (-.04, -2.1, 1.17), (-.22, -2.1, 1.16), 36, 2),
+        (at('tail')-.25, 2, (1.9, -4.5, 2.0), (1.35, -4.2, 2.05), (0, -2.1, 1.95), (0, -2.2, 2.0), 42, 5),
+        (at('lane')-.35, 2, (2.4, 10.4, 2.0), (2.0, 8.6, 1.5), (.85, -1.5, 1.15), (.6, -1.5, 1.2), 52, 2),
+        (at('pause')+.1, 2, (.05, 1.0, 1.72), (-.1, 1.0, 1.66), (0, 18, .6), (0, 26, .7), 61, 1),
+        (at('forever')-.3, 2, (1.4, -8.8, 1.9), (.2, -66, 33), (0, 0, 1.3), (1.2, -9, 0), 50, 1),
+    ]
+
 
 # Headlights (sideways, forward, up) and roof height, in metres.
-lamps = [(.60, 1.98, .60), (.62, 1.72, .60), (.55, 1.86, .60)]
-roofs = [1.37, 1.27, 1.37]
+lamps = [(.60, 1.98, .60), (.62, 1.72, .60), (.60, 2.10, .66)]
+roofs = [1.37, 1.27, 1.46]
 
 # Engine notes: (order, strength) per two crankshaft turns, tone range in Hz, revs against the template.
 sounds = [

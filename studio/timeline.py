@@ -14,10 +14,10 @@ from episode import show
 
 rate = 48000
 length = 60.
-fixed = [('rival.name', 24.87), ('winner', 44.75), ('end', 56.45)]
+fixed = getattr(show, 'fixed', [('rival.name', 24.87), ('winner', 44.75), ('end', 56.45)])
 # Silence before each line at a natural pace. The long ones leave the road to the cars.
 pauses = dict(year=.3, road=.5, hero=.6, sudden=1.9, flash=.34, rival=1.1, but=3., winner=2.9, gag=.9, gag2=.6,
-              lane=1.1, forever=.95)
+              lane=1.1, forever=.95) | getattr(show, 'pauses', {})
 pauses = {key: pauses.get(key, .78) for part in show.script for key, _ in part}
 
 
@@ -101,6 +101,9 @@ def build():
             if len(word) > 2:
                 cues[word[2]] = start
         clock += end-onset
+    # Moments nobody speaks: a panel or a cut placed a little after a spoken cue.
+    for key, (cue, later) in getattr(show, 'moments', {}).items():
+        cues[key] = round(cues[cue]+later, 3)
     print('tempo', tempo, 'pauses', sorted({round(float(s), 2) for s in scales.values()}), 'speech ends', round(clock, 2))
     return clips, words, cues
 
