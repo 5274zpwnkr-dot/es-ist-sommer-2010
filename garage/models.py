@@ -3,6 +3,8 @@
 Surface kinds understood by scene.frag:
 1 matte / textured   2 body paint chosen per car   3 dark glass   4 red lens
 5 polished metal     6 lamp   8 glossy paint in its own colour   9 textured alloy
+Richer versions used from the 1998 film on:
+14 clear-coat paint   15 smoked glass   16 covered lamp   17 alloy   18 printed sign
 """
 import io
 import sys
@@ -123,11 +125,18 @@ def repaint(name, mat, pixels):
     if (name, mat) == ('golf', 'Extra20071Mtl'):
         grey = x.mean(2, keepdims=True)
         plain = (np.ptp(x, axis=2, keepdims=True) < 26)*np.clip((grey-48)/60, 0, 1)
-        x = x*(1-plain)+(grey*1.42).clip(0, 243)*np.array([1, 1, .985])*plain
+        clean = 236+(grey*1.42-236)*.3    # keep the panel shading, lose the grime
+        x = x*(1-plain)+clean*np.array([1, 1, .985])*plain
+    if (name, mat) in (('golf', 'Extra20091Mtl'), ('golf', 'Extra20111Mtl')):
+        green = (x[:, :, 1] >= x[:, :, 0]) & (np.ptp(x, axis=2) < 70)
+        x[green] = x[green].mean(1, keepdims=True)*np.array([.98, 1, 1.03])
     if (name, mat) == ('golf', 'Extra20171Mtl'):
         x[60:965, 92:985] = 240
         x[60:965, 40:92] = 29, 63, 156
     if (name, mat) == ('porsche', 'chassis'):
+        lens = x[50:98, 24:232]                      # amber indicator above the red tail light
+        pale = np.ptp(lens, axis=2) < 24
+        lens[pale] = lens[pale].mean(1, keepdims=True)/255*np.array([255, 150, 62])
         for a, b, c, d in ((211, 252, 473, 590), (464, 516, 474, 592)):
             area = x[a:b, c:d]
             across = np.arange(d-c)
@@ -202,8 +211,8 @@ def school(car, layers):
     def ring(z, half, deep):
         return [np.array([sx*half, y0+sy*deep, z]) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     a, b = ring(low, .37, .085), ring(high, .345, .05)
-    patch([[a[0], a[1]], [b[0], b[1]]], (0, -.98, .19), roof_slot, 6)
-    patch([[a[2], a[3]], [b[2], b[3]]], (0, .98, .19), roof_slot, 6)
+    patch([[a[0], a[1]], [b[0], b[1]]], (0, -.98, .19), roof_slot, 18)
+    patch([[a[2], a[3]], [b[2], b[3]]], (0, .98, .19), roof_slot, 18)
     patch([[a[1], a[2]], [b[1], b[2]]], (.99, 0, .14), -1, 8, (.95, .95, .93))
     patch([[a[3], a[0]], [b[3], b[0]]], (-.99, 0, .14), -1, 8, (.95, .95, .93))
     patch([[b[0], b[1]], [b[3], b[2]]], (0, 0, 1), -1, 8, (.95, .95, .93))
@@ -227,7 +236,7 @@ def school(car, layers):
         over = abs(near[:, 0])-basis(near[:, 1:3]) @ fit
         x = basis(flat) @ fit+np.quantile(over, .97)+.006
         pts = np.column_stack((x*side, flat)).reshape(len(zs), len(ys), 3)
-        patch(pts, (side, 0, .05), magnet_slot, 8)
+        patch(pts, (side, 0, .05), magnet_slot, 18)
     # The front windows are wound down in this model: close them in the plane of the rear ones.
     for side in (-1, 1):
         pane = car[(car[:, 9] == 3) & (car[:, 0]*side > .4) & (car[:, 3]*side > .5) & (car[:, 1] < 1.2)]
@@ -242,7 +251,7 @@ def school(car, layers):
     depth = griddata(glass[:, [0, 2]], glass[:, 1], flat, 'linear')
     depth = np.where(np.isnan(depth), np.nanmedian(depth), depth)+.014
     pts = np.column_stack((flat[:, 0], depth, flat[:, 1])).reshape(len(zs), len(xs), 3)
-    patch(pts, np.median(glass[:, 3:6], axis=0), magnet_slot, 8)
+    patch(pts, np.median(glass[:, 3:6], axis=0), magnet_slot, 18)
     print('school signs: roof', round(top, 3))
     return np.concatenate((car, np.array(out, 'f4')))
 
@@ -257,7 +266,7 @@ def plates(car, layers, spots):
         depth = skin[:, 1]*end
         y = end*(np.median(depth)+.02)
         for a, b in ((0, 0), (1, 0), (1, 1), (1, 1), (0, 1), (0, 0)):
-            out.append([(a*2-1)*wide*-end, y, height+(b*2-1)*high, 0, end, 0, 1, 1, 1, 1, 0, 0, 0, a, b, len(layers)-1])
+            out.append([(a*2-1)*wide*-end, y, height+(b*2-1)*high, 0, end, 0, 1, 1, 1, 18, 0, 0, 0, a, b, len(layers)-1])
         print('plate', end, len(skin), round(float(y), 3))
     return np.concatenate((car, np.array(out, 'f4')))
 
@@ -411,6 +420,9 @@ def export(name):
     if name == 'golf':
         car[:, 0] *= .905                # this model is drawn too wide
         car = school(car, layers)
+    if name in ('audi', 'porsche', 'golf'):
+        for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
+            car[car[:, 9] == old, 9] = new
     assert np.isfinite(car).all() and np.ptp(car[:, 1]) < 5.2, np.ptp(car, axis=0)
     np.save(name+'.npy', car.astype('f4'))
     np.save(name+'-maps.npy', np.stack(list(layers.values())))

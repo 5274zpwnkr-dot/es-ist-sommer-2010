@@ -1,0 +1,61 @@
+name: Episode
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: File in episodes/, without .py
+        type: string
+        required: true
+      stage:
+        description: What to make
+        type: choice
+        options: [voice, film]
+        required: true
+  # A push only registers this workflow; every job waits for a manual start.
+  push:
+    paths: ['.github/workflows/episode.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    working-directory: studio
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  EPISODE: ${{ inputs.episode }}
+jobs:
+  voice-session:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage == 'voice'
+    runs-on: ubuntu-24.04
+    steps:
+      - working-directory: .
+        run: gh release create "voice-$EPISODE-$GITHUB_RUN_ID" --draft --target "$GITHUB_SHA" --title "$EPISODE · voice takes" --notes "Narration takes with word timings"
+  voice:
+    needs: voice-session
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4]
+        take: [1, 2, 3]
+    env:
+      HF_HUB_DISABLE_XET: 1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Voice tools
+        run: |
+          gh release download readings-51205125047-1 -p B.m4a
+          pip install -q torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q qwen-tts==0.1.1 faster-whisper==1.2.1 imageio-ffmpeg==0.6.0
+          ln -s "$(python -c 'import imageio_ffmpeg as ff; print(ff.get_ffmpeg_exe())')" "$RUNNER_TEMP/ffmpeg"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Record and time the words
+        run: python speak.py ${{ matrix.part }} ${{ matrix.take }}
+      - if: always()
+        run: gh release upload "voice-$EPISODE-$GITHUB_RUN_ID" part*-take*

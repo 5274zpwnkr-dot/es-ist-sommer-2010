@@ -86,6 +86,25 @@ void main(){
         if(K==8.)col=col*.95+env*(.13+.2*fres)+.55*gloss;
         if(K==9.)col=col*.7+env*.36+.6*gloss;
         if(K==6.)col=col*.86+env*.21+gloss;
+        if(K>13.5){
+            // Second-generation materials: clear coat, smoked glass, lamps behind clear covers, alloy, lit signs.
+            vec3 base=UV.z>=0.?texture(maps,UV).rgb:C;
+            float edge=pow(1.-facing,5.), lit=max(0.,dot(n,sun));
+            float skyward=smoothstep(-.35,.9,n.z);
+            float spot=pow(max(0.,dot(refl,sun)),420.), bloom=pow(max(0.,dot(refl,sun)),26.);
+            if(K==14.){
+                vec3 deep=base*mix(1.06,.62,pow(1.-facing,2.));
+                deep=mix(deep*deep*1.15,deep,.42+.58*skyward);
+                col=deep*(.44+.3*skyward+.46*lit)+env*(.055+.62*edge)+vec3(1.,.95,.86)*(1.5*spot+.17*bloom);
+            }
+            if(K==15.)col=vec3(.012,.018,.024)+env*vec3(.86,.93,1.)*(.17+.7*edge)+1.3*spot+.12*bloom;
+            if(K==16.){
+                vec3 cup=mix(base*base,base,.45);
+                col=cup*(.42+.3*skyward+.3*lit)+env*(.1+.55*edge)+.9*spot+.22*bloom;
+            }
+            if(K==17.)col=base*base*(.4+.25*skyward+.45*lit)+env*(.16+.4*edge)+.8*spot+.2*bloom;
+            if(K==18.)col=base*(.86+.14*lit);
+        }
         col*=.73+.27*smoothstep(.02,.42,P.z);
     }
     if(silhouette==1)col=vec3(.024,.037,.057)+.035*col;
