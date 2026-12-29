@@ -21,9 +21,9 @@ RUBBER = (.075, .08, .09)
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
          'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb',
-         'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb'}
+         'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb', 'f430': 'f430.glb', 'carreragt': 'carreragt.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'm3': 4.492, 'lamborghini': 4.580}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'm3': 4.492, 'lamborghini': 4.580, 'f430': 4.512, 'carreragt': 4.613}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -166,6 +166,66 @@ def lamborghini(obj, mat, key):
                                                    'lamborghini_rear_logo', 'chrome_details')}}.get(mat)
 
 
+def f430(obj, mat, key):
+    """Rosso; everything that only shows through the glass is left out."""
+    plain = lambda kind, color, spins=False: (kind, color, False, spins)  # noqa: E731
+    word = obj.split('_')[0]
+    if mat == 'rear_lights__0':
+        return {'rear': plain(6, (.78, .02, .025)), '3rd brake': plain(6, (.62, .015, .02)),
+                'Tube04': plain(5, (.45, .46, .48)), 'Text01': plain(5, (.6, .62, .65)),
+                'Circle01': plain(6, (.9, .92, .95)), 'Circle02': plain(6, (.9, .92, .95)),
+                'OilTank01': plain(6, (.9, .92, .95)), 'OilTank02': plain(6, (.9, .92, .95))}.get(word)
+    if obj == 'F430_glass_0':              # clear covers off, so the headlights show
+        return None
+    if mat == 'black_rear' and word in ('ChamferCyl03', 'ChamferCyl04', 'ChamferBox01', 'ChamferBox02', 'Cylinder08',
+                                        'Cylinder32', 'Box34', 'interior mirror'):
+        return None
+    return {'body_color': plain(8, (.80, .018, .022)), 'glass': plain(3, BLACK), 'black_rear': plain(1, BLACK),
+            'difusor': plain(1, BLACK), 'floor': plain(1, BLACK), 'silver': plain(5, (.6, .62, .65)),
+            'Metal_Chrome': plain(5, (.6, .62, .65)), '15_-_Default': (1, None, True, False),
+            'black_rubber': plain(1, BLACK), 'material': plain(9, (.74, .76, .79), True), 'tyre': plain(1, RUBBER, True),
+            'logo_round': (1, None, True, True), 'Metal_White_Chrome': plain(5, (.6, .62, .65), True),
+            'silver_brake': plain(1, (.4, .41, .43)), 'calliper_material': plain(1, (.75, .03, .03))}.get(mat)
+
+
+def carreragt(obj, mat, key):
+    plain = lambda kind, color: (kind, color, False, False)  # noqa: E731
+    return {'Union13Mtl': plain(6, (.62, .015, .02)), 'Union14Mtl': plain(6, (.62, .015, .02)),
+            'Union16Mtl': plain(6, (.35, .37, .4)), 'Union17Mtl': plain(6, (.92, .94, .97)),
+            'Union18Mtl': plain(6, (.95, .5, .08)), 'Union26Mtl': plain(1, BLACK), 'Union31Mtl': plain(1, BLACK),
+            'Union1Mtl': plain(1, RUBBER), 'Union20Mtl': plain(3, BLACK), 'Union2Mtl': plain(5, (.6, .62, .65)),
+            'Union5Mtl': plain(8, (.62, .64, .66)), 'Union6Mtl': plain(6, (.62, .015, .02)),
+            'Union9Mtl': plain(1, (.07, .075, .085))}.get(mat)
+
+
+def lighten(name):
+    """Very fine models lose the triangles nobody can see at film size."""
+    share = {'f430': {'body_color': .11, 'black_rear': .12, 'difusor': .2, 'material': .3, 'silver_brake': .1, 'glass': .4,
+                      'black_rubber': .15, 'tyre': .6, 'rear_lights__0': .3}}.get(name)
+    if not share:
+        return
+    scene = bpy.context.scene
+    for mat, ratio in share.items():
+        parts = [o for o in scene.objects if o.type == 'MESH' and o.active_material and o.active_material.name == mat]
+        if mat == 'body_color':                # one skin that was cut into slices: sew it up first
+            with bpy.context.temp_override(active_object=parts[0], object=parts[0], selected_editable_objects=parts,
+                                           selected_objects=parts):
+                bpy.ops.object.join()
+            parts = parts[:1]
+        for obj in parts:
+            bpy.context.view_layer.objects.active = obj
+            if mat == 'body_color':
+                obj.data.attributes.remove(obj.data.attributes['custom_normal']) if 'custom_normal' in obj.data.attributes else None
+                weld = obj.modifiers.new('weld', 'WELD')
+                weld.merge_threshold = 1e-5
+                bpy.ops.object.modifier_apply(modifier='weld')
+            if len(obj.data.polygons) > 400:
+                obj.modifiers.new('thin', 'DECIMATE').ratio = ratio
+                bpy.ops.object.modifier_apply(modifier='thin')
+                obj.data.shade_smooth()
+                obj.data.set_sharp_from_angle(angle=.7)
+
+
 def repaint(name, mat, pixels):
     """Colour changes made in a texture: white Golf, number plates without a number."""
     x = pixels[:, :, :3].astype('f4')
@@ -217,6 +277,8 @@ def keep(name, car, layers):
         uv = tri[:, :, 13:15].mean(1)
         lamp &= (uv[:, 0] > .66) & (1-uv[:, 1] > .09) & (1-uv[:, 1] < .42)
         tri[lamp, :, 9] = 6
+    if name == 'carreragt':
+        good = ~((kind == 3) & (middle[:, 1] < -1.2) & (middle[:, 2] < .82))
     if name == 'm3':                     # clear covers off, so the headlights show
         good = ~((kind == 3) & (middle[:, 2] < .85) & (middle[:, 1] < -1.3))
     if name == 'golf':
@@ -333,6 +395,24 @@ def gear(path, reduce=1.):
             names.append(obj.active_material.name.split('.')[0])
         picture = picture or texture(obj.active_material)
     return np.array(parts, 'f4').reshape(-1, 3, 8), np.array(names), picture
+
+
+def wheels(car):
+    """This model drives the other way and does not say which parts are wheels: turn it round and find them."""
+    car[:, [0, 1, 3, 4]] *= -1
+    tri = car.reshape(-1, 3, 16)
+    middle, color = tri[:, :, :3].mean(1), tri[:, 0, 6]
+    out = abs(middle[:, 0]-(car[:, 0].min()+car[:, 0].max())/2)
+    tyre = (abs(color-RUBBER[0]) < 1e-4) & (out > 15) & (middle[:, 2] < 15.9)       # not the mirrors
+    for axle in (tyre & (middle[:, 1] < -115), tyre & (middle[:, 1] > -115)):
+        low, high = tri[axle][:, :, :3].min((0, 1)), tri[axle][:, :, :3].max((0, 1))
+        centre, radius = (low+high)/2, (high[2]-low[2])/2
+        reach = np.hypot(middle[:, 1]-centre[1], middle[:, 2]-centre[2])
+        rim = (abs(color-.6) < 1e-4) & (reach < radius*.9) & (out > 15)
+        tri[rim, :, 9], tri[rim, :, 6:9] = 9, (.72, .74, .77)
+        tri[rim | axle, :, 12] = 1
+        print('wheel', low.round(2), high.round(2), axle.sum(), rim.sum())
+    return car
 
 
 def tube(a, b, radius, color, kind=1, sides=8):
@@ -701,6 +781,7 @@ def export(garage_name):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if bpy.ops.import_scene.gltf(filepath=files[name]) != {'FINISHED'}:
         raise ValueError('Cannot import '+name)
+    lighten(name)
     layers, chunks = {}, []
     for obj in bpy.context.scene.objects:
         if obj.type != 'MESH' or not obj.data.polygons or not obj.active_material:
@@ -765,6 +846,8 @@ def export(garage_name):
         import people
         chunks += people.couple(layers)
     car = np.concatenate(chunks)
+    if name == 'carreragt':
+        car = wheels(car)
     # Real length, centred, tyres standing on the road.
     body = car[np.isin(car[:, 9], [2, 8])][:, :3]
     scale = lengths[name]/np.ptp(body[:, 1])
@@ -812,6 +895,10 @@ def export(garage_name):
         print('sticker', middle.round(3), n.round(3))
     if name == 'audi':
         car = plates(car, layers, ((-1, .375, .26, .056), (1, .69, .17, .07)))
+    if name == 'f430':
+        car = plates(car, layers, ((1, .47, .26, .056),))
+    if name == 'carreragt':
+        car = plates(car, layers, ((1, .47, .26, .056),))
     if name == 'm3':
         car = plates(car, layers, ((-1, .455, .26, .056), (1, .735, .25, .055)))
         car = housings(car, hubs)
@@ -823,7 +910,7 @@ def export(garage_name):
         car = children(luggage(car, layers), layers)
     if name == 'undercover':
         car = patrol(car, layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'm3', 'lamborghini'):
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'm3', 'lamborghini', 'f430', 'carreragt'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':

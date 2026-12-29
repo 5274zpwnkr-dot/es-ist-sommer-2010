@@ -146,7 +146,7 @@ def couple(layers):
     body, cloth = load('womanbody.glb', .6)
     body = cut(body, lambda m: (m[:, 2] < .635) & (m[:, 2] > -.30))
     scale, base = .82, np.array([0, 0, .58])
-    spot = seat+[0, .06, .955]
+    spot = seat+[0, .06, .925]
     for side in (-1, 1):
         old = [np.array([side*x, .02, z]) for x, z in ((.19, .52), (.50, .50), (.755, .475), (.95, .48))]
         def back(p):                                     # car to body coordinates
@@ -156,7 +156,7 @@ def couple(layers):
     place(body, base, scale, spot)
     add('oma body', body, cloth)
     head, face = load('grannies.glb', 1, 'Material_0')
-    place(head, np.array([-1.6, 0, -.36]), .44, seat+[0, .03, .945], (.06, 0, 0))
+    place(head, np.array([-1.6, 0, -.36]), .44, seat+[0, .03, .915], (.06, 0, 0))
     add('oma head', head, face)
 
     # Opa: arms down, head against the window.
@@ -167,7 +167,7 @@ def couple(layers):
     tone = cloth[v, u, :3].astype(int)
     beard = (tri[:, :, 2].mean(1) > .48) & (tone.min(1) > 125) & (np.ptp(tone, axis=1) < 60)
     body = tri[~beard].reshape(-1, 8)
-    spot = np.array([-.40, .20, .955])
+    spot = np.array([-.40, .20, .92])
     base = np.array([0, 0, .56])
     for side in (-1, 1):
         old = [np.array([side*x, .02, z]) for x, z in ((.20, .50), (.44, .24), (.62, .05), (.76, -.10))]
