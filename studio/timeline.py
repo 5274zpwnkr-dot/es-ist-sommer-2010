@@ -44,7 +44,8 @@ def recorded():
         marks = json.loads(Path(name+'.json').read_text())['words']
         k = 0
         for key, words in lines:
-            yield key, words, name, marks, k
+            if key not in getattr(show, 'dropped', []):      # recorded, but cut from the film
+                yield key, words, name, marks, k
             k += len(words)
 
 
@@ -78,7 +79,7 @@ def pace(tempo):
 
 def build():
     """Sentence clips as (samples, start), captions as [text, start], and named cues."""
-    for tempo in np.arange(.9, 1.13, .01).round(2):
+    for tempo in [show.tempo] if hasattr(show, 'tempo') else np.arange(.9, 1.13, .01).round(2):
         scales = pace(tempo)
         if min(scales.values()) >= .85:
             break

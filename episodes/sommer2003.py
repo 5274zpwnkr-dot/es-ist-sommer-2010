@@ -14,6 +14,8 @@ title = 'Sommer-2003'
 speed = 240                                          # km/h, spoken by the narrator
 voice = 'voice-sommer2003-52571499176'
 takes = [1, 3, 3, 3, 2]
+dropped = ['wait']           # lines that were recorded but are left out
+tempo = .96
 
 # Five recordings of a few lines each: (line, words).
 script = [
@@ -77,7 +79,7 @@ limit = '120'
 # As in the holiday episode, the winner gets two extra bars.
 lift = 20
 fixed = [('rival.name', 24.87), ('winner', 44.75-2*240/138), ('end', 56.45)]
-pauses = dict(wait=.4, year=.5, gag=.45, plain=.35, too=.55, lane=.7, follow=.3, police=.55, forever=.6)
+pauses = dict(year=.7, gag=.45, plain=.35, too=.55, lane=.7, follow=.3, police=.55, forever=.6)
 moments = {'hero.torque': ('hero.ps', .05), 'rival.size': ('rival.engine', 0.), 'rival.torque': ('rival.ps', .3),
            'out': ('limit', 1.15)}
 beacon = (.30, .12, 1.52)            # the blue light on the Passat's roof
