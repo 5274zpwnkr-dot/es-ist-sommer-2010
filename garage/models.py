@@ -135,7 +135,7 @@ undercover = holiday
 def oma(obj, mat, key):
     """Beige, with clear windows, so its interior and the people in it can be seen."""
     return {'Paint': (8, (.70, .63, .50), False, False), 'Glass': (25, BLACK, False, False),
-            'Interior': (24, (.30, .29, .28), False, False)}.get(mat) or passat(obj, mat, key)
+            'Interior': (24, (.10, .10, .11) if obj == 'Object_41' else (.40, .365, .32), False, False)}.get(mat) or passat(obj, mat, key)
 
 
 def m3(obj, mat, key):
@@ -277,6 +277,10 @@ def keep(name, car, layers):
         uv = tri[:, :, 13:15].mean(1)
         lamp &= (uv[:, 0] > .66) & (1-uv[:, 1] > .09) & (1-uv[:, 1] < .42)
         tri[lamp, :, 9] = 6
+    if name == 'oma':                    # dashboard and doors darker than the velour seats
+        dark = (kind == 24) & (tri[:, 0, 15] < 0) & (abs(tri[:, 0, 6]-.40) < 1e-3) & ((middle[:, 1] < np.where(middle[:, 2] > .62, -.27, -.45)) | (abs(middle[:, 0]) > .66)
+                                                                                         | (abs(middle[:, 0]) < .14) & (middle[:, 1] < .45))
+        tri[dark, :, 6:9] = .15, .15, .16
     if name == 'carreragt':
         good = ~((kind == 3) & (middle[:, 1] < -1.2) & (middle[:, 2] < .82))
     if name == 'm3':                     # clear covers off, so the headlights show
@@ -851,18 +855,21 @@ def export(garage_name):
     # Real length, centred, tyres standing on the road.
     body = car[np.isin(car[:, 9], [2, 8])][:, :3]
     scale = lengths[name]/np.ptp(body[:, 1])
-    tyres = car[car[:, 12] > 0]
+    tyres = car[(car[:, 12] > 0) & (car[:, 9] < 24)]
     origin = (body.min(0)+body.max(0))/2
     origin[2] = tyres[:, 2].min()
     car[:, :3] = (car[:, :3]-origin)*scale
+    head = car[:, 9] > 25                # the necks that heads turn on
+    car[head, 10:13] = (car[head, 10:13]-origin)*scale
+    print(name, 'scale', scale.round(4), 'origin', origin.round(3))
     car = keep(name, car, list(layers))
     if name in ('passat', 'holiday', 'undercover', 'oma'):
         front = -1.345
-        rear = car[car[:, 12] > 0].copy()
+        rear = car[(car[:, 12] > 0) & (car[:, 9] < 24)].copy()
         middle = (rear[:, 1].min()+rear[:, 1].max())/2
         rear[:, 1] += front-middle
         car = np.concatenate((car, rear))
-    spin = car[:, 12] > 0
+    spin = (car[:, 12] > 0) & (car[:, 9] < 24)
     hubs = {}
     for axle in (-1, 1):
         own = spin & (np.sign(car[:, 1]) == axle)

@@ -60,6 +60,9 @@ def picture(t, vp, eye, focus, section):
     cars[list(obstructing(section)), 1] = -900.
     s.begin(cars, eye, vp, travel, t)
     s.program['alarm'].value = float(hasattr(show, 'alarm') and t >= show.alarm(at))
+    if hasattr(show, 'acting'):
+        s.program['oma'].value, s.program['opa'].value, s.program['blink'].value = show.acting(at, t)
+    windows = []
     for i, pos in enumerate(cars):
         if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6 and focus != 2:
             continue
@@ -69,8 +72,11 @@ def picture(t, vp, eye, focus, section):
             continue
         if i < 3:
             yaw = -(track(t+.01)[i, 0]-track(t-.01)[i, 0])/.02/speed
-            hidden = i == 2 and t < pass1+.6 and not (getattr(show, 'reveal', False) and t < cuts[1])
-            s.draw(s.teaser if hidden else s.cars[i], pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw)
+            hidden = i == 2 and t < pass1+.6 and not getattr(show, 'reveal', False)
+            place = pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw
+            s.draw(s.teaser if hidden else s.cars[i], *place)
+            if not hidden:
+                windows.append((i, *place))
         else:
             s.draw(s.far if q > 32 else s.cars[3], pos, -1 if i < 9 else 1, s.traffic_paint[i % 6], t*100)
     if hasattr(show, 'roadside'):        # signs that stand still while the cars drive past
@@ -80,6 +86,8 @@ def picture(t, vp, eye, focus, section):
     # The roadside is finite; recentre it only on a cut.
     block = round((speed*cuts[section]+track(cuts[section])[focus, 1])/540)*540
     s.draw(s.road, (0, block-travel, 0), 1)
+    for place in windows:
+        s.pane(*place)
     return s.finish()
 
 

@@ -55,7 +55,7 @@ def geometry(data):
 
 
 # Tyre radius per car, front axle and rear axle share one spin angle.
-radius = [float(b[b[:, 12] > 0, 12].mean()) for b in bodies[:4]]
+radius = [float(b[(b[:, 12] > 0) & (b[:, 9] < 24), 12].mean()) for b in bodies[:4]]
 clear = [b[b[:, 9] == 25] for b in bodies]            # clear windows are drawn last, over what is behind them
 glass = [geometry(b) if len(b) else None for b in clear]
 cars = [geometry(b[b[:, 9] != 25]) for b in bodies]

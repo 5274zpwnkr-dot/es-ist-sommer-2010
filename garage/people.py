@@ -28,8 +28,9 @@ def load(file, share=1., material=None):
         uv = get(mesh.uv_layers.active.data, 'uv', 2, 'f4').reshape(-1, 2)
         rows.append(np.hstack((v[index[loops]], n[loops], uv[loops])))
         tree = obj.active_material.node_tree
-        shader = next(x for x in tree.nodes if x.type == 'BSDF_PRINCIPLED')
-        node = shader.inputs['Base Color'].links[0].from_node
+        shader = next((x for x in tree.nodes if x.type == 'BSDF_PRINCIPLED'), None)
+        node = shader.inputs['Base Color'].links[0].from_node if shader else next(
+            x for x in tree.nodes if x.type == 'TEX_IMAGE')
         while node.type != 'TEX_IMAGE':
             node = next(i.links[0].from_node for i in node.inputs if i.links)
         image = node.image
@@ -53,7 +54,7 @@ def frame(along, up):
 
 
 def bend(data, old, new, up_old, up_new, reach, soft=.045):
-    """Move one arm: joints shoulder, elbow, wrist, fingertip go from old to new, with soft joints."""
+    """Move one arm: joints shoulder, elbow, wrist (and knuckles) to fingertip go from old to new, with soft joints."""
     p, n = data[:, :3], data[:, 3:6]
     axis = old[-1]-old[0]
     t = (p-old[0]) @ axis/(axis @ axis)
@@ -62,13 +63,37 @@ def bend(data, old, new, up_old, up_new, reach, soft=.045):
     s = t*np.linalg.norm(axis)
     marks = [(j-old[0]) @ axis/np.linalg.norm(axis) for j in old]
     q, m = p.copy(), n.copy()
-    for k in range(3):
+    for k in range(len(old)-1):
+        soft = min(soft, .4*(marks[k+1]-marks[k]))
         a, b = frame(old[k+1]-old[k], up_old), frame(new[k+1]-new[k], up_new[k])
         turn = a.T @ b
         weight = smooth(s, marks[k]-soft, marks[k]+soft)*arm
         q += weight[:, None]*((p-old[k]) @ turn+new[k]-q)
         m += weight[:, None]*(n @ turn-m)
     data[:, :3], data[:, 3:6] = q, m/np.maximum(1e-9, np.linalg.norm(m, axis=1, keepdims=True))
+
+
+def bake(data, picture, chosen, color):
+    """Repaint a picture through the shape it is wrapped around: color(position, old colour) -> new colour."""
+    size = 1024
+    source = picture.copy()
+    for tri in data.reshape(-1, 3, 8)[chosen]:
+        uv = tri[:, 6:8]*size
+        lo, hi = np.floor(uv.min(0)).astype(int)-1, np.ceil(uv.max(0)).astype(int)+2
+        if (hi-lo).max() > 300:
+            continue
+        gx, gy = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1]))
+        e, f = uv[1]-uv[0], uv[2]-uv[0]
+        area = e[0]*f[1]-e[1]*f[0]
+        if abs(area) < 1e-9:
+            continue
+        dx, dy = gx+.5-uv[0, 0], gy+.5-uv[0, 1]
+        b, c = (dx*f[1]-dy*f[0])/area, (e[0]*dy-e[1]*dx)/area
+        edge = 1.5/max(1., abs(area)**.5)
+        ok = (b > -edge) & (c > -edge) & (b+c < 1+edge) & (gx >= 0) & (gy >= 0) & (gx < size) & (gy < size)
+        at = tri[0, :3]+b[ok][:, None]*(tri[1, :3]-tri[0, :3])+c[ok][:, None]*(tri[2, :3]-tri[0, :3])
+        picture[gy[ok], gx[ok], :3] = color(at, source[gy[ok], gx[ok], :3].astype(float)).clip(0, 255)
+    return picture
 
 
 def shut_eyes(head, picture, eyes, skin_at):
@@ -121,9 +146,9 @@ def place(data, origin, scale, spot, tilt=(0., 0., 0.)):
     data[:, 3:6] = data[:, 3:6] @ turn
 
 
-def block(data, slot, hub=(0, 0, 0)):
+def block(data, slot, kind=24, pivot=(0, 0, 0)):
     out = np.zeros((len(data), 16), 'f4')
-    out[:, :6], out[:, 6:9], out[:, 9] = data[:, :6], .6, 24
+    out[:, :6], out[:, 6:9], out[:, 9], out[:, 10:13] = data[:, :6], .6, kind, pivot
     out[:, 13:15], out[:, 15] = data[:, 6:8], slot
     return out
 
@@ -133,31 +158,126 @@ def cut(data, good):
     return tri[good(tri[:, :, :3].mean(1))].reshape(-1, 8)
 
 
+def ribbon(a, b, up, over, wide, color, kind=24):
+    """A taut strap from a to b that lies over whatever is in between, pulled tight like a string."""
+    a, b = np.array(a, float), np.array(b, float)
+    along = b-a
+    span = np.linalg.norm(along)
+    along /= span
+    up = np.array(up, float)-along*(np.array(up, float) @ along)
+    up /= np.linalg.norm(up)
+    side = np.cross(along, up)
+    q = over-a
+    near = (abs(q @ side) < wide*.6) & (q @ along > 0) & (q @ along < span)
+    points = sorted([(0., 0.), (span, 0.), *zip(q[near] @ along, q[near] @ up+.004)])
+    hull = []
+    for p in points:
+        while len(hull) > 1 and ((hull[-1][0]-hull[-2][0])*(p[1]-hull[-2][1])
+                                 >= (hull[-1][1]-hull[-2][1])*(p[0]-hull[-2][0])):
+            hull.pop()
+        hull.append(p)
+    s, h = np.array(hull).T
+    at = np.linspace(0, span, 40)
+    high = np.interp(at, s, h)
+    high = np.convolve(np.pad(high, 1, 'edge'), [.25, .5, .25], 'valid')
+    line = a+at[:, None]*along+high[:, None]*up
+    out = []
+    for i in range(len(line)-1):
+        run = line[i+1]-line[i]
+        n = np.cross(side, run)
+        n /= np.linalg.norm(n)
+        n *= np.sign(n @ up)
+        for k, (j, d) in enumerate(((0, -1), (0, 1), (1, 1), (1, 1), (1, -1), (0, -1))):
+            out.append([*(line[i+j]+side*d*wide/2), *n, *color, kind, 0, 0, 0, d*.5+.5, at[i+j], -1])
+    return np.array(out, 'f4')
+
+
+def dessert(layers):
+    """Tarte de Omi on the back seat, belted in like a passenger."""
+    data, picture = load('cake.glb')
+    plate, tart = np.array([.222, .132, data[:, 2].min()]), np.array([.247, .079])
+    tri = data.reshape(-1, 3, 8)
+    middle = tri[:, :, :3].mean(1)
+    out = np.hypot(*(middle[:, :2]-plate[:2]).T)
+    tri = tri[out < .735]
+    middle = middle[out < .735]
+    # A plain white plate with its blue rim, without the little figures.
+    def white(at, old):
+        rim, crust = np.hypot(*(at[:, :2]-plate[:2]).T), np.hypot(*(at[:, :2]-tart).T)
+        blank = np.maximum(smooth(crust, .485, .505), (crust > .44) & (old[:, 2] > old[:, 0]-12))[:, None]
+        blank = blank*(1-smooth(rim, .625, .64))[:, None]
+        return old+blank*(np.array([226, 224, 218])*(.80+.2*smooth(crust, .48, .56))[:, None]-old)
+    picture = bake(tri.reshape(-1, 8), picture, np.hypot(*(middle[:, :2]-plate[:2]).T) < .66, white)
+    data = tri.reshape(-1, 8).copy()
+    place(data, plate, .235, np.array([0, .72, .556]), (-.2, 0, .5))
+    layers['cake'] = picture
+    grey, metal, red = (.44, .45, .47), (.62, .64, .66), (.75, .05, .04)
+    up = (0, -.6, .8)
+    lap, high = data[:, :3], (0, -.9, .44)
+    straps = [ribbon((-.30, .86, .52), (.30, .86, .52), up, lap, .046, grey),
+              ribbon((.27, .99, .98), (-.29, .84, .53), high, lap, .046, grey)]
+    lock = np.array([-.295, .84, .535])
+    box = []
+    for size, shift, color in (((.032, .05, .022), (0, 0, 0), (.06, .06, .07)), ((.02, .012, .012), (0, -.045, .012), red),
+                               ((.03, .02, .012), (.02, .02, .016), metal)):
+        for axis in range(3):
+            for sign in (-1, 1):
+                n = np.eye(3)[axis]*sign
+                u, v = np.eye(3)[(axis+1) % 3], np.eye(3)[(axis+2) % 3]
+                for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
+                    box.append([*(lock+shift+(n+a*u+b*v)*size), *n, *color, 24, 0, 0, 0, 0, 0, -1])
+    return [block(data, len(layers)-1), *straps, np.array(box, 'f4')]
+
+
+OMA_EYES, OMA_SKIN = ((-.094, .003, .052, .036), (.094, .003, .052, .036)), (.12, -.08)
+
+
+def trunk(body, x, front):
+    """What a shoulder belt touches: the chest, not the arms."""
+    return body[(abs(body[:, 0]-x) < .17) & (body[:, 1] > front), :3]
+
+
+def match_skin(body, cloth, where, ratio):
+    """Hands and neck take the complexion of the face; cloth next to them stays as it is."""
+    chosen = where(body.reshape(-1, 3, 8)[:, :, :3].mean(1))
+    return bake(body, cloth, chosen, lambda at, old: old*(1+(np.array(ratio)-1)*smooth(old[:, 0]-old[:, 2], 8, 30)[:, None]))
+
+
 def couple(layers):
     """Oma at the wheel, Opa asleep beside her, in the coordinates of the Passat model."""
     out = []
     seat = np.array([.40, .06, .0])
 
-    def add(name, data, picture):
+    def add(name, data, picture, *moving):
         layers[name] = picture
-        out.append(block(data, len(layers)-1))
+        out.append(block(data, len(layers)-1, *moving))
 
     # Oma: both hands on the wheel, sitting close to it.
     body, cloth = load('womanbody.glb', .6)
     body = cut(body, lambda m: (m[:, 2] < .635) & (m[:, 2] > -.30))
+    head, face = load('grannies.glb', 1, 'Material_0')
+    head[:, 0] += 1.6
+    cloth = match_skin(body, cloth, lambda m: (abs(m[:, 0]) > .75) | (m[:, 2] > .56) & (abs(m[:, 0]) < .1),
+                       (.84, .86, .92))
     scale, base = .82, np.array([0, 0, .58])
-    spot = seat+[0, .06, .925]
+    spot = seat+[0, .02, .925]
     for side in (-1, 1):
-        old = [np.array([side*x, .02, z]) for x, z in ((.19, .52), (.50, .50), (.755, .475), (.95, .48))]
+        old = [np.array([side*x, .02, z]) for x, z in ((.19, .52), (.50, .50), (.755, .475), (.85, .477), (.90, .478), (.95, .48))]
         def back(p):                                     # car to body coordinates
             return (np.array(p)-spot)/scale+base
-        new = [old[0], back([.40+side*.215, -.12, .79]), back([.40+side*.165, -.36, .915]), back([.40+side*.075, -.50, .965])]
-        bend(body, old, new, np.array([0, 0, 1.]), [np.array([0, 0, 1.])]*3, .16)
+        # Hands at a quarter to three, fingers closed around the rim.
+        rim, near = np.array([.40+side*.152, -.43, .935]), np.array([0, .94, .34])
+        grip = lambda out, up: back(rim+[side*out, 0, 0]+near*up)  # noqa: E731
+        new = [old[0], back([.40+side*.215, -.19, .83]), grip(.030, .060), grip(.028, -.014), grip(.002, -.034), grip(-.030, -.012)]
+        bend(body, old, new, np.array([0, 0, 1.]), [np.array([0, 0, 1.])]*2+[np.array([0, -.34, .94])]*3, .16)
     place(body, base, scale, spot)
     add('oma body', body, cloth)
-    head, face = load('grannies.glb', 1, 'Material_0')
-    place(head, np.array([-1.6, 0, -.36]), .44, seat+[0, .03, .915], (.06, 0, 0))
-    add('oma head', head, face)
+    straps = [ribbon((.64, .30, 1.10), (.20, .12, .52), (0, -1, .1), trunk(body, .40, -.13), .046, (.13, .13, .14))]
+    blink = shut_eyes(head, face.copy(), OMA_EYES, OMA_SKIN)
+    place(head, np.array([0, 0, -.36]), .44, seat+[0, .03, .915], (.06, 0, 0))
+    neck = seat+[0, .06, .945]
+    add('oma head', head, face, 26, neck)
+    layers['oma head, eyes shut'] = blink          # always the layer after the open eyes
 
     # Opa: arms down, head against the window.
     body, cloth = load('manbody.glb', .6)
@@ -167,6 +287,10 @@ def couple(layers):
     tone = cloth[v, u, :3].astype(int)
     beard = (tri[:, :, 2].mean(1) > .48) & (tone.min(1) > 125) & (np.ptp(tone, axis=1) < 60)
     body = tri[~beard].reshape(-1, 8)
+    head, face = load('grandpas.glb', 1, 'Material_0')
+    head[:, 0] += 2.57
+    cloth = match_skin(body, cloth, lambda m: (abs(m[:, 0]) > .61) & (m[:, 2] < .1) | (m[:, 2] > .55) & (abs(m[:, 0]) < .1),
+                       (.80, .74, .78))
     spot = np.array([-.40, .20, .92])
     base = np.array([0, 0, .56])
     for side in (-1, 1):
@@ -175,9 +299,8 @@ def couple(layers):
         bend(body, old, new, np.array([0, -1., 0]), [np.array([0, -1., .2])]*3, .15)
     place(body, base, .84, spot, (0, -.05, 0))
     add('opa body', body, cloth)
-    head, face = load('grandpas.glb', 1, 'Material_0')
-    head[:, 0] += 2.57
+    straps.append(ribbon((-.64, .42, 1.10), (-.20, .26, .52), (0, -1, .1), trunk(body, -.40, -.05), .046, (.13, .13, .14)))
     face = shut_eyes(head, face, ((-.069, .035, .056, .042), (.113, .035, .056, .042)), (.12, -.08))
     place(head, np.array([.02, 0, -.36]), .43, spot+[-.01, -.02, .035], (.06, -.30, -.10))
-    add('opa head', head, face)
-    return out
+    add('opa head', head, face, 27, spot+[0, 0, .03])
+    return out+straps+dessert(layers)

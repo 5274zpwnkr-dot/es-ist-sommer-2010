@@ -5,6 +5,8 @@ uniform float signY;
 uniform float spin;
 uniform float yaw;
 uniform float clock;
+uniform float blink;
+uniform vec3 oma, opa;                  // nod, tilt and turn of the two heads
 in vec3 pos;
 in vec3 norm;
 in vec3 rgb;
@@ -16,7 +18,17 @@ out vec3 P,N,C;
 flat out float K;
 void main(){
     UV=uv; P=pos; N=norm; C=rgb; K=kind;
-    if (hub.z>0.) {
+    if (kind>25.5) {
+        vec3 a=kind<26.5?oma:opa;
+        mat3 nod=mat3(1.,0.,0., 0.,cos(a.x),sin(a.x), 0.,-sin(a.x),cos(a.x));
+        mat3 tilt=mat3(cos(a.y),0.,-sin(a.y), 0.,1.,0., sin(a.y),0.,cos(a.y));
+        mat3 turn=mat3(cos(a.z),sin(a.z),0., -sin(a.z),cos(a.z),0., 0.,0.,1.);
+        mat3 all=turn*tilt*nod;
+        P=hub+all*(P-hub);
+        N=all*N;
+        if (kind<26.5) UV.z+=blink;
+        K=24.;
+    } else if (hub.z>0.) {
         mat2 r=mat2(cos(spin),sin(spin),-sin(spin),cos(spin));
         P.yz=hub.yz+r*(P.yz-hub.yz);
         N.yz=r*N.yz;
