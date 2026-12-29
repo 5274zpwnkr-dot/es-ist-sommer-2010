@@ -12,7 +12,7 @@ from PIL import Image
 
 import scene as s
 from episode import show
-from direction import at, cuts, pass1, setup, speed, track, yield1
+from direction import at, cuts, pass1, pass2, setup, speed, track, yield1
 from overlay import overlay
 
 rate, seconds = 30, 6
@@ -59,6 +59,7 @@ def picture(t, vp, eye, focus, section):
     travel, cars = positions(t, focus)
     cars[list(obstructing(section)), 1] = -900.
     s.begin(cars, eye, vp, travel, t)
+    s.program['alarm'].value = float(hasattr(show, 'alarm') and t >= show.alarm(at))
     for i, pos in enumerate(cars):
         if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6 and focus != 2:
             continue
@@ -72,13 +73,17 @@ def picture(t, vp, eye, focus, section):
             s.draw(s.teaser if hidden else s.cars[i], pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw)
         else:
             s.draw(s.far if q > 32 else s.cars[3], pos, -1 if i < 9 else 1, s.traffic_paint[i % 6], t*100)
+    if hasattr(show, 'roadside'):        # signs that stand still while the cars drive past
+        for prop, x, y in show.roadside(at, lambda t: t*speed+track(t)[0, 1]):
+            if -30 < y-travel < 330:
+                s.draw(s.cars[prop], (x, y-travel, 0), 1)
     # The roadside is finite; recentre it only on a cut.
     block = round((speed*cuts[section]+track(cuts[section])[focus, 1])/540)*540
     s.draw(s.road, (0, block-travel, 0), 1)
     return s.finish()
 
 
-def flare(frame, vp, point, power):
+def flare(frame, vp, point, power, color=(205, 226, 255)):
     x, y, q = s.project(vp, point)
     if q < 1 or not (0 <= x < s.w and 0 <= y < s.h) or power <= 0:
         return
@@ -88,7 +93,7 @@ def flare(frame, vp, point, power):
     dy, dx = np.ogrid[u:b, l:r]
     a, c = (dx-x)/size, (dy-y)/size
     glow = 1.45*np.exp(-(.44*a*a+c*c))+.53*np.exp(-.052*(a*a+c*c))+.29*np.exp(-.019*a*a-7*c*c)
-    frame[u:b, l:r] += (power*glow)[:, :, None]*np.array([205, 226, 255])
+    frame[u:b, l:r] += (power*glow)[:, :, None]*np.array(color)
 
 
 def flash(t, begin, end):
@@ -99,11 +104,22 @@ def flash(t, begin, end):
     return 2.1 if beat < .17 or .3 < beat < .47 else 0.
 
 
+def blinker(t, begin, end):
+    return 1.5 if begin <= t < end and (t-begin) % .7 < .37 else 0.
+
+
 def headlights(frame, t, eye, vp, focus):
     _, cars = positions(t, focus)
-    power = [0., flash(t, at('sudden')-.55, at('rival')-.3), 0.]
+    if hasattr(show, 'indicators'):
+        # The left indicator of whoever wants to get past.
+        for car, begin, end in ((1, at('sudden')-.55, pass1+.2), (2, max(pass1+.6, at('must')-1.2), pass2)):
+            (dx, dy, z), (x, y, _) = show.indicators[car-1], cars[car]
+            ahead = eye[1]-y-dy
+            if ahead > .14 and abs(eye[0]-x) < ahead*1.4 and (car == 2 or t < at('rival.model')+.4 or t > at('but')):
+                flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 138, 22))
+    power = [0., flash(t, at('sudden')-.55, at('rival')-.3) if not hasattr(show, 'indicators') else .3*(t < at('rival')-.3), 0.]
     if t >= pass1+.6:
-        power[2] = .42+flash(t, at('must')-.25, at('over')+.5)
+        power[2] = .42+(0. if hasattr(show, 'indicators') else flash(t, at('must')-.25, at('over')+.5))
     for (dx, dy, z), (x, y, _), p in zip(show.lamps, cars, power):
         ahead = eye[1]-y-dy
         # Only from in front, and not through another car's bodywork.
@@ -121,6 +137,10 @@ def frame(t, quick=False):
         pixels += picture(t+((j+.5)/count-.5)/90, vp, eye, focus, section)
     pixels /= count
     headlights(pixels, t, eye, vp, focus)
+    if hasattr(show, 'alarm') and t >= show.alarm(at) and (t*2.6) % 1 > .5:
+        _, cars = positions(t, focus)
+        x, y, _ = cars[2]
+        flare(pixels, vp, (x+show.beacon[0], y+show.beacon[1], show.beacon[2]), 1.5, (60, 120, 255))
     image = Image.fromarray(pixels.clip(0, 255).astype('u1'))
     overlay(image, t)
     return image

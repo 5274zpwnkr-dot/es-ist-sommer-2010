@@ -4,18 +4,16 @@ Every caption is (shown, spoken) or (shown, spoken, cue); cameras, panels and so
 """
 year = '2003'
 seed = 2003
-cars = ['audi', 'porsche', 'holiday', 'traffic']           # hero, rival, winner, background traffic
-sources = {'audi': '9ce3220522c547eba9d36ca7a37699c3', 'porsche': '537f06116f1f40d7bc0de28a7ab653da',
-           'golf': '3e40ac80ec044394999715a18e2dbe33', 'holiday': '7d552961613347118410a98ae9083a6e',
-           'roofbox': '32331d6073bc409fb9329b42fb8e3bed', 'bike-red': '577376dfd2f142359dbac143a49a2489',
-           'bike-white': 'd5c7ab157aa84eb08e2deaee6165e764'}          # Sketchfab models
-credits = ('Audi S4 by outpiston and Porsche 911 Carrera by Ddiaz Design (CC BY-NC-SA 4.0), VW Passat Variant by '
-           'KrStolorz, VW Golf IV by vasilebetivu62, roof box by ProtoTech Workbench, bicycles by patrakeevasveta and '
-           'Saushkin (CC BY 4.0)')
-title = 'Sommer-1998-Passat'
+cars = ['m3', 'lamborghini', 'undercover', 'traffic']           # hero, rival, winner, background traffic
+props = ['limit']
+sources = {'lamborghini': '2bb7c28088064b1bbbcf79eb2045a91b', 'undercover': '7d552961613347118410a98ae9083a6e',
+           'golf': '3e40ac80ec044394999715a18e2dbe33'}          # Sketchfab models; the M3 is in release assets-2001
+credits = ('BMW M3 E46 by Ddiaz Design (CC BY-NC-SA 4.0), Lamborghini Murcielago by Alex.Ka (CC BY-NC 4.0), '
+           'VW Passat Variant by KrStolorz, VW Golf IV by vasilebetivu62 (CC BY 4.0)')
+title = 'Sommer-2003'
 speed = 240                                          # km/h, spoken by the narrator
-voice = 'voice-sommer1998passat-52376814583'      # release with the recorded takes
-takes = [1, 1, 1, 1, 3]
+voice = None
+takes = [1, 1, 1, 1, 1]
 
 # Five recordings of a few lines each: (line, words).
 script = [
@@ -57,77 +55,88 @@ script = [
 
 # Specification panels: line of the script -> rows of (cue, label, value).
 panels = {
-    'hero': [('hero.name', 'AUDI', 'S4')],
-    'hero.engine': [('hero.engine', 'MOTOR', 'V6 BITURBO'), ('hero.size', 'HUBRAUM', '2.671 cm³')],
-    'hero.power': [('hero.power', 'LEISTUNG', '265 PS'), ('hero.torque', 'DREHMOMENT', '400 Nm')],
-    'hero.sprint': [('hero.seconds', '0–100 KM/H', '5,6 s'), ('cruise.speed', 'TOPSPEED', '250 km/h')],
-    'rival': [('rival.name', 'PORSCHE', '911 CARRERA')],
-    'rival.engine': [('rival.engine', 'MOTOR', '6-ZYL. BOXER'), ('rival.size', 'HUBRAUM', '3.387 cm³')],
-    'rival.stats': [('rival.power', 'LEISTUNG', '300 PS'), ('rival.torque', 'DREHMOMENT', '350 Nm')],
-    'rival.sprint': [('rival.seconds', '0–100 KM/H', '5,2 s'), ('rival.hundred', 'TOPSPEED', '280 km/h')],
+    'hero': [('hero.name', 'BMW', 'M3 E46')],
+    'hero.engine': [('hero.engine', 'MOTOR', 'R6 SAUGER'), ('hero.size', 'HUBRAUM', '3.246 cm³')],
+    'hero.power': [('hero.power', 'LEISTUNG', '343 PS'), ('hero.torque', 'DREHMOMENT', '365 Nm')],
+    'hero.sprint': [('hero.seconds', '0–100 KM/H', '5,2 s'), ('cruise.speed', 'TOPSPEED', '250 km/h')],
+    'rival': [('rival.name', 'LAMBORGHINI', 'MURCIÉLAGO')],
+    'rival.engine': [('rival.engine', 'MOTOR', '6,2 L V12')],
+    'rival.stats': [('rival.power', 'LEISTUNG', '580 PS'), ('rival.torque', 'DREHMOMENT', '650 Nm')],
+    'rival.sprint': [('rival.seconds', '0–100 KM/H', '3,8 s'), ('rival.hundred', 'TOPSPEED', '330 km/h')],
     'winner': [('winner.name', 'VOLKSWAGEN', 'PASSAT KOMBI')],
     'winner.engine': [('winner.engine', 'HUBRAUM', '1.896 cm³'), ('winner.fuel', 'MOTOR', 'R4 TDI')],
-    'winner.power': [('winner.power', 'LEISTUNG', '110 PS')],
-    'gag': [('gag', 'GEPÄCK', 'DACHBOX')],
-    'bikes': [('bikes', 'FAHRRÄDER', '2')],
-    'kids': [('kids', 'KINDER', '3')],
-    'tail': [('tail.name', 'TUNING', 'FUCHSSCHWANZ')],
-    'lane': [('pause', 'PAUSEN', '0')],
-    'forever': [('italy', 'ZIEL', 'ITALIEN')],
+    'winner.power': [('winner.power', 'LEISTUNG', '130 PS')],
+    'plain': [('plain', 'AUFFÄLLIGKEIT', '0')],
+    'police': [('police', 'POLIZEI', 'ZIVILSTREIFE')],
+    'forever': [('forever', 'GEFAHREN', '240 km/h'), ('out', 'FÜHRERSCHEIN', 'WEG')],
 }
-bright = {'1998', '240', 'AUDI', 'PORSCHE', '300', 'PASSAT', 'FUCHSSCHWANZ', 'ITALIEN', 'ALLE'}
-teaser = ('AUTOBAHN, 1998', 'WER ÜBERHOLT ALLE?')
+bright = {'2003', '240', 'BMW', 'LAMBORGHINI', '580', 'PASSAT', 'FOLGEN', 'ZIVILSTREIFE', '120'}
+teaser = ('AUTOBAHN, 2003', 'WARUM SO ERNST?')
+limit = '120'
 
-# The winner needs more time than usual, so everything after the Porsche's entrance comes two bars earlier.
+# As in the holiday episode, the winner gets two extra bars.
 lift = 20
 fixed = [('rival.name', 24.87), ('winner', 44.75-2*240/138), ('end', 56.45)]
-pauses = dict(year=.55, gag=.6, bikes=.4, kids=.4, baby=.4, tail=.85, lane=1., forever=.7)
-moments = {'hero.torque': ('hero.ps', .05), 'rival.size': ('rival.engine', 0.), 'rival.torque': ('rival.ps', .3)}
+pauses = dict(wait=.4, year=.5, gag=.45, plain=.35, too=.55, lane=.7, follow=.3, police=.55, forever=.6)
+moments = {'hero.torque': ('hero.ps', .05), 'rival.size': ('rival.engine', 0.), 'rival.torque': ('rival.ps', .3),
+           'out': ('limit', 1.15)}
+beacon = (.30, .12, 1.52)            # the blue light on the Passat's roof
+
+
+def alarm(at):
+    """From here on the sign and the blue light are on."""
+    return at('glow')-.1
 
 
 def until(at):
-    return {'winner.power': at('gag')-.2, 'kids': at('baby')-.15, 'lane': at('forever')-.3}
+    return {'winner.power': at('gag')-.2, 'plain': at('lane')-.3, 'police': at('forever')-.2}
 
 
-# Only the foxtail, never the car it belongs to.
-opening = [(0, 2, (2.75, -2.75, 1.86), (2.25, -2.5, 1.9), (0, -2.33, 2.10), (0, -2.24, 2.08), 31, 7)]
+def roadside(at, road):
+    """The limit was there all along: signs on both sides, passed at 240."""
+    y = road(at('cruise.speed')+1.25)
+    return [(4, 11.9, y), (4, -3.2, y)]
+
+
+# Two faces and a pane of glass, but not whose.
+opening = [(0, 2, (.12, 5.6, 1.62), (0, 4.7, 1.52), (0, .7, 1.10), (0, .7, 1.09), 17.5, 1)]
 
 
 def ending(at, pass2):
     return [
-        (pass2+.35, 2, (2.4, 10.6, 1.7), (1.0, 7.9, 1.25), (0, .1, 1.2), (0, .5, 1.2), 52, 2),
-        (at('winner')-.25, 2, (.4, 6.9, 1.0), (-.2, 5.9, .85), (0, 1.0, 1.2), (0, 1.2, 1.2), 54, 2),
-        (at('winner.model')-.1, 2, (6.2, 5.4, 1.7), (7.5, .2, 1.3), (0, .2, 1.2), (0, 0, 1.2), 58, 3),
-        (at('winner.engine')-.1, 2, (2.0, 4.9, 1.05), (.8, 4.5, .85), (.42, 1.9, .74), (.3, 2.05, .7), 46, 2),
-        (at('winner.fuel')-.1, 2, (-1.9, -7.2, 1.0), (.6, -7.0, 1.2), (0, -.6, 1.2), (0, -.4, 1.25), 55, 2),
+        (pass2+.35, 2, (2.2, 9.6, 1.4), (.9, 7.0, 1.0), (0, .1, .86), (0, .5, .84), 50, 2),
+        (at('winner')-.25, 2, (.3, 6.1, 1.05), (-.15, 5.2, .9), (0, 1.4, .86), (0, 1.8, .84), 48, 2),
+        (at('winner.model')-.1, 2, (5.8, 5.2, 1.5), (7.0, .2, 1.05), (0, .3, .8), (0, 0, .8), 56, 3),
+        (at('winner.engine')-.1, 2, (2.0, 4.8, 1.0), (.8, 4.4, .78), (.42, 1.9, .66), (.3, 2.05, .64), 46, 2),
+        (at('winner.fuel')-.1, 2, (-1.5, -6.5, .7), (.6, -6.3, .85), (0, -.6, .82), (0, -.4, .86), 53, 2),
         (at('winner.power')-.1, 2, (3.3, 2.9, .7), (2.6, 1.05, .42), (.75, 1.33, .42), (.75, 1.38, .32), 52, 6),
-        (at('gag')-.2, 2, (3.5, 2.7, 2.6), (2.7, 1.5, 2.25), (.3, 0, 1.75), (.3, -.1, 1.72), 44, 5),
-        (at('bikes')-.15, 2, (-4.3, 1.5, 2.1), (-3.8, -.9, 2.0), (-.3, -.25, 2.0), (-.3, -.25, 2.0), 44, 7),
-        (at('kids')-.15, 2, (3.7, -1.7, 1.4), (3.3, -1.0, 1.25), (.6, -.88, 1.16), (.6, -.88, 1.14), 43, 6),
-        (at('baby')-.15, 2, (-.9, -5.7, 1.5), (-.62, -4.7, 1.35), (-.04, -2.1, 1.17), (-.22, -2.1, 1.16), 36, 2),
-        (at('tail')-.25, 2, (1.9, -4.5, 2.0), (1.35, -4.2, 2.05), (0, -2.1, 1.95), (0, -2.2, 2.0), 42, 5),
-        (at('lane')-.35, 2, (2.4, 10.4, 2.0), (2.0, 8.6, 1.5), (.85, -1.5, 1.15), (.6, -1.5, 1.2), 52, 2),
-        (at('pause')+.1, 2, (.05, 1.0, 1.72), (-.1, 1.0, 1.66), (0, 18, .6), (0, 26, .7), 61, 1),
-        (at('forever')-.3, 2, (1.4, -8.8, 1.9), (.2, -66, 33), (0, 0, 1.3), (1.2, -9, 0), 50, 1),
+        (at('gag')-.2, 2, (6.8, -2.4, 1.2), (6.9, 1.2, 1.0), (0, -.1, .8), (0, .1, .8), 54, 4),
+        (at('too')-.25, 2, (.1, 5.0, 1.55), (0, 3.6, 1.40), (0, .7, 1.10), (0, .7, 1.09), 19, 1),
+        (at('lane')-.3, 2, (-.25, -5.6, 1.45), (0, -4.6, 1.32), (0, -2.1, 1.12), (0, -2.1, 1.12), 40, 2),
+        (at('follow')-.2, 2, (.1, -4.3, 1.30), (0, -3.7, 1.24), (0, -2.1, 1.13), (0, -2.1, 1.13), 38, 2),
+        (at('police')-.15, 2, (2.6, 7.6, 1.7), (1.7, 6.2, 1.25), (.3, .2, .98), (.2, .3, .96), 48, 2),
+        (at('forever')-.2, 2, (.9, -8.6, 1.5), (.2, -66, 33), (0, 0, .9), (1.2, -9, 0), 50, 1),
     ]
 
 
-# Headlights (sideways, forward, up) and roof height, in metres.
-lamps = [(.60, 1.98, .60), (.62, 1.72, .60), (.60, 2.10, .66)]
-roofs = [1.37, 1.27, 1.46]
+# Headlights (sideways, forward, up), roof height and left indicators of the two pushers, in metres.
+lamps = [(.62, 2.02, .60), (.70, 1.75, .56), (.60, 2.10, .66)]
+roofs = [1.38, 1.13, 1.46]
+indicators = [(.64, 1.80, .57), (.78, 2.02, .66)]
 
 # Engine notes: (order, strength) per two crankshaft turns, tone range in Hz, revs against the template.
 sounds = [
-    dict(orders=[(3, .5), (6, 1), (9, .3), (12, .5), (18, .22), (24, .1)], growl=(70, 1700), revs=.82, turbo=.3),
-    dict(orders=[(3, .65), (6, 1), (9, .42), (12, .62), (18, .34), (24, .2), (30, .1)], growl=(80, 2600), revs=1.14),
+    dict(orders=[(3, .6), (6, 1), (9, .45), (12, .6), (18, .3), (24, .16)], growl=(80, 2400), revs=1.08),
+    dict(orders=[(6, .8), (12, 1), (18, .55), (24, .5), (30, .2), (36, .14)], growl=(90, 3200), revs=.98),
     dict(orders=[(2, .5), (4, 1), (6, .22), (8, .5), (12, .24), (16, .1)], growl=(55, 760), revs=1.08, clatter=.7),
 ]
+siren = [('police', -.1, 2.0, .55), ('limit', .75, 3.0, .8)]
 
-# Original music, four one-bar chords in D minor: (bass, chord), and a hook of (sixteenth, note, length).
-chords = [(38, [57, 62, 65, 69]), (34, [58, 62, 65, 70]), (29, [57, 60, 65, 69]), (36, [55, 60, 64, 67])]
-hook = [[(0, 74, 2), (2, 77, 2), (4, 81, 4), (8, 79, 2), (10, 77, 2), (12, 76, 4)],
-        [(0, 74, 4), (4, 77, 2), (6, 74, 2), (8, 70, 4), (12, 72, 4)],
-        [(0, 72, 2), (2, 77, 2), (4, 81, 4), (8, 77, 4), (12, 79, 4)],
-        [(0, 76, 4), (4, 79, 2), (6, 76, 2), (8, 74, 4), (12, 72, 4)]]
-arpeggio = (0, 2, 1, 3)
-last_chord = (38, 57, 62, 65, 69)
+# Original music in E minor: (bass, chord), and a hook of (sixteenth, note, length).
+chords = [(40, [55, 59, 64, 71]), (36, [55, 60, 64, 67]), (43, [55, 59, 62, 67]), (38, [57, 62, 66, 69])]
+hook = [[(0, 76, 3), (3, 79, 3), (6, 83, 4), (10, 81, 2), (12, 79, 4)],
+        [(0, 79, 3), (3, 76, 3), (6, 72, 4), (10, 74, 2), (12, 76, 4)],
+        [(0, 74, 3), (3, 79, 3), (6, 83, 4), (10, 79, 2), (12, 81, 4)],
+        [(0, 81, 3), (3, 78, 3), (6, 74, 4), (10, 76, 2), (12, 78, 4)]]
+arpeggio = (0, 1, 2, 3)
+last_chord = (40, 55, 59, 64, 71)

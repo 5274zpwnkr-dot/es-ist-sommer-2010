@@ -3,7 +3,7 @@ uniform vec3 eye, paint;
 uniform vec3 cars[16];
 uniform sampler2D grain;
 uniform sampler2DArray maps;
-uniform float travel, clock, detail;
+uniform float travel, clock, detail, alarm;
 uniform int silhouette;
 in vec3 P,N,C,UV;
 flat in float K;
@@ -115,6 +115,11 @@ void main(){
             if(K==17.)col=base*base*(.4+.25*skyward+.45*lit)+env*(.16+.4*edge)+.8*spot+.2*bloom;
             if(K==18.)col=base*(.86+.14*lit);
             if(K==21.)col=base*vec3(.60,.66,.72)+env*(.10+.5*edge)+.5*spot;
+            if(K>21.5&&K<23.5){
+                if(alarm<.5)discard;
+                if(K==22.)col=base*mix(.25,1.25,step(.28,fract(clock*1.35)))+env*.03;
+                else col=mix(base*.35+env*.2,vec3(.35,.62,1.35),step(.5,fract(clock*2.6))*step(.3,C.b));
+            }
             if(K==20.)col=base*(.5+.28*skyward+.5*lit)+vec3(.05,.035,.02)*edge;
         }
         col*=.73+.27*smoothstep(.02,.42,P.z);

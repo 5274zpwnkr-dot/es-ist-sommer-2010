@@ -6,7 +6,7 @@ Surface kinds understood by scene.frag:
 Richer versions used from the 1998 film on:
 14 clear-coat paint   15 smoked glass   16 covered lamp   17 alloy   18 printed sign
 19 clear-coat paint shaded by a texture, in a colour chosen per car   20 fur that swings in the wind
-21 a picture seen through tinted glass
+21 a picture seen through tinted glass   22 red lamp sign, 23 blue light: only while the alarm is on
 """
 import io
 import sys
@@ -20,9 +20,10 @@ RUBBER = (.075, .08, .09)
 
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
-         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb'}
+         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb',
+         'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'm3': 4.492, 'lamborghini': 4.580}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -128,6 +129,37 @@ def holiday(obj, mat, key):
     return passat(obj, mat, key)
 
 
+undercover = holiday
+
+
+def m3(obj, mat, key):
+    """The E46 in Laguna Seca blue."""
+    if mat == 'M305':
+        return 8, (.07, .40, .70), False, False
+    return bmw(obj, mat, key)
+
+
+def lamborghini(obj, mat, key):
+    """The model comes parked in a showroom; only the car itself is kept."""
+    if mat.startswith('Lamborghini_Murcielago'):
+        return 8, (.99, .72, .02), False, False
+    plain = lambda kind, color, spins=False: (kind, color, False, spins)  # noqa: E731
+    return {'black_aluminium': plain(1, BLACK), 'black_chrome': plain(1, (.09, .095, .1)), 'black_matte': plain(1, BLACK),
+            'black_plastic': plain(1, BLACK), 'chrome': plain(5, (.6, .62, .65)), 'bottom': plain(1, BLACK),
+            'windo': plain(3, BLACK), 'mirrors': plain(5, (.4, .42, .45)), 'engine': plain(3, BLACK),
+            'material_46': plain(9, (.80, .82, .85), True), 'brakedisk': plain(1, (.4, .41, .43), True),
+            'tire': (1, RUBBER, True, True), 'tire_side': (1, RUBBER, True, True),
+            'rimlogo': (1, None, True, True), 'rimbolts': (1, None, True, True),
+            'plate_F': plain(18, (.94, .95, .93)), 'plate_R': plain(18, (.94, .95, .93)),
+            'exhaust': plain(5, (.35, .36, .38)), 'exhaust_bronze': plain(5, (.35, .3, .24)),
+            'doorline': plain(1, BLACK),
+            'taillight': plain(6, (.62, .015, .02)), 'brakelight': plain(6, (.70, .02, .025)),
+            'turn_signals': plain(6, (.95, .5, .08)), 'side_turn_signals': plain(6, (.95, .5, .08)),
+            **{m: (6, None, True, False) for m in ('headlight_plastic1', 'headlight_plastic2', 'hedlight1', 'hedlight2')},
+            **{m: (1, None, True, False) for m in ('emblem_hood', 'grill_front', 'grill_rear', 'grill_side_1', 'grill_side_2',
+                                                   'lamborghini_rear_logo', 'chrome_details')}}.get(mat)
+
+
 def repaint(name, mat, pixels):
     """Colour changes made in a texture: white Golf, number plates without a number."""
     x = pixels[:, :, :3].astype('f4')
@@ -179,6 +211,8 @@ def keep(name, car, layers):
         uv = tri[:, :, 13:15].mean(1)
         lamp &= (uv[:, 0] > .66) & (1-uv[:, 1] > .09) & (1-uv[:, 1] < .42)
         tri[lamp, :, 9] = 6
+    if name == 'm3':                     # clear covers off, so the headlights show
+        good = ~((kind == 3) & (middle[:, 2] < .85) & (middle[:, 1] < -1.3))
     if name == 'golf':
         good = ~((kind == 3) & (middle[:, 2] < .9) & (abs(middle[:, 1]) > 1.5))
         uv = tri[:, :, 13:15].mean(1)
@@ -372,6 +406,109 @@ def child(hair, skin, shirt, style):
         pen.line((x+d*64, 830, x+d*124, 770), fill=skin, width=36)
     pen.rectangle((0, 1000, 1024, 1024), fill=(0, 0, 0, 0))
     return np.asarray(im)[::-1]
+
+
+def agent(hair, moustache):
+    """A plain-clothes officer: sunglasses, tie, no smile."""
+    im = Image.new('RGBA', (1024, 1024))
+    pen = ImageDraw.Draw(im)
+    skin, dark = (238, 190, 154), (206, 156, 122)
+    pen.rounded_rectangle((90, 780, 934, 1200), 170, fill='#23262E')
+    pen.polygon([(390, 780), (634, 780), (512, 1015)], fill='#F3F4F6')
+    pen.polygon([(480, 800), (544, 800), (560, 1015), (464, 1015)], fill='#8E1420')
+    pen.rectangle((430, 690, 594, 810), fill=dark)
+    pen.ellipse((262, 90, 762, 640), fill=hair)
+    for x in (246, 778):
+        pen.ellipse((x-44, 400, x+44, 520), fill=skin)
+    pen.rounded_rectangle((276, 190, 748, 770), 190, fill=skin)
+    pen.pieslice((268, 90, 756, 480), 180, 360, fill=hair)
+    pen.rectangle((268, 280, 330, 360), fill=hair)
+    pen.rectangle((694, 280, 756, 360), fill=hair)
+    for x in (396, 628):                            # aviators
+        pen.rounded_rectangle((x-104, 376, x+104, 516), 50, fill='#0B0C10')
+        pen.polygon([(x-66, 396), (x-20, 396), (x-62, 480), (x-82, 460)], fill='#4B5566')
+    pen.rectangle((240, 392, 784, 416), fill='#0B0C10')
+    pen.ellipse((470, 530, 554, 600), fill=dark)
+    if moustache:
+        pen.rounded_rectangle((402, 598, 622, 650), 24, fill=hair)
+    pen.rounded_rectangle((430, 670, 594, 688), 9, fill='#7A3B33')
+    pen.rectangle((0, 1000, 1024, 1024), fill=(0, 0, 0, 0))
+    return np.asarray(im)[::-1]
+
+
+def matrix_sign():
+    """BITTE FOLGEN in red lamps."""
+    small = Image.new('L', (76, 38))
+    pen = ImageDraw.Draw(small)
+    pen.fontmode = '1'
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 17)
+    for y, word in ((10, 'BITTE'), (28, 'FOLGEN')):
+        pen.text((38, y), word, font=font, fill=255, anchor='mm')
+    im = Image.new('RGBA', (76*20, 38*20), '#0A0506')
+    pen = ImageDraw.Draw(im)
+    for y in range(38):
+        for x in range(76):
+            on = small.getpixel((x, y)) > 128
+            pen.ellipse((x*20+2, y*20+2, x*20+18, y*20+18), fill='#FF2A18' if on else '#220A0A')
+    return np.asarray(im.resize((1024, 1024), Image.Resampling.LANCZOS))[::-1]
+
+
+def patrol(car, layers):
+    """Two officers behind the windscreen; a sign and a blue light that only show once the alarm is on."""
+    out = []
+
+    def panel(pane, middle, half, high, slot, kind, lift):
+        n = np.median(pane[:, 3:6], axis=0)
+        n[0] = 0
+        n /= np.linalg.norm(n)
+        across = np.array([1., 0, 0])
+        up = np.cross(n, across)
+        up *= np.sign(up[2])
+        near = pane[(abs(pane[:, 0]-middle[0]) < half) & (abs(pane[:, 2]-middle[2]) < .25)]
+        middle = middle+n*(((near[:, :3]-middle) @ n).max()+lift)
+        toward = -np.sign(n[1])
+        for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
+            out.append([*(middle+across*a*half+up*b*high), *n, 1, 1, 1, kind, 0, 0, 0, (a*toward+1)/2, (b+1)/2, slot])
+
+    screen = car[(car[:, 9] == 3) & (car[:, 4] < -.3) & (car[:, 2] > .9) & (abs(car[:, 0]) < .7)]
+    lean = np.median(screen[:, 3:6], axis=0)
+    height = 1.10
+    y = np.interp(height, *zip(*sorted((float(c), float(b)) for b, c in screen[:, 1:3])))
+    for k, (x, hair, moustache) in enumerate(((-.28, (64, 44, 30), True), (.28, (150, 112, 62), False))):
+        layers[f'agent {k}'] = agent(hair, moustache)
+        panel(screen, np.array([x, y, height]), .16, .16/abs(lean[1]/np.linalg.norm(lean)), len(layers)-1, 21, .012)
+    glass = car[(car[:, 9] == 3) & (car[:, 1] > 1.6) & (car[:, 4] > .3) & (abs(car[:, 0]) < .62)]
+    y = np.interp(1.13, *zip(*sorted((float(c), float(b)) for b, c in glass[:, 1:3])))
+    layers['matrix'] = matrix_sign()
+    panel(glass, np.array([0, y, 1.13]), .40, .155, len(layers)-1, 22, .015)
+    # Magnetic blue light on the roof, above the driver.
+    solid = car[(car[:, 9] == 8) & (car[:, 5] > .8)]
+    foot = np.array([-.30, -.12, float(solid[(abs(solid[:, 0]+.3) < .15) & (abs(solid[:, 1]+.12) < .3), 2].max())-.005])
+    shape = [(.075, 0, 0), (.075, .025, 0), (.066, .03, 1), (.064, .10, 1), (.05, .135, 1), (.0, .15, 1)]
+    for (a, z0, _), (b, z1, blue) in zip(shape, shape[1:]):
+        for k in range(16):
+            c, d = (np.array([np.cos(q), np.sin(q), 0]) for q in (k*np.pi/8, (k+1)*np.pi/8))
+            color = (.05, .2, 1.) if blue else BLACK
+            for m, w, z in ((c, a, z0), (d, a, z0), (d, b, z1), (d, b, z1), (c, b, z1), (c, a, z0)):
+                out.append([*(foot+m*w+[0, 0, z]), *(m*.9+[0, 0, .4]), *color, 23, 0, 0, 0, 0, 0, -1])
+    print('blue light', foot.round(3))
+    return np.concatenate((car, np.array(out, 'f4')))
+
+
+def limit():
+    """A German 120 sign on its post, as a roadside prop."""
+    im = Image.new('RGBA', (1024, 1024))
+    pen = ImageDraw.Draw(im)
+    pen.ellipse((8, 8, 1016, 1016), fill='#F4F5F2')
+    pen.ellipse((26, 26, 998, 998), fill='#C8102E')
+    pen.ellipse((150, 150, 874, 874), fill='#F4F5F2')
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 330)
+    pen.text((512, 505), '120', font=font, fill='#111216', anchor='mm')
+    out = tube((0, .05, 0), (0, .05, 3.3), .05, (.5, .53, .56))
+    for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
+        out.append([a*.62, 0, 2.75+b*.62, 0, -1, 0, 1, 1, 1, 18, 0, 0, 0, (a+1)/2, (b+1)/2, 0])
+    np.save('limit.npy', np.array(out, 'f4'))
+    np.save('limit-maps.npy', np.asarray(im)[::-1][None])
 
 
 def children(car, layers):
@@ -592,7 +729,7 @@ def export(garage_name):
     origin[2] = tyres[:, 2].min()
     car[:, :3] = (car[:, :3]-origin)*scale
     car = keep(name, car, list(layers))
-    if name in ('passat', 'holiday'):
+    if name in ('passat', 'holiday', 'undercover'):
         front = -1.345
         rear = car[car[:, 12] > 0].copy()
         middle = (rear[:, 1].min()+rear[:, 1].max())/2
@@ -631,13 +768,17 @@ def export(garage_name):
         print('sticker', middle.round(3), n.round(3))
     if name == 'audi':
         car = plates(car, layers, ((-1, .375, .26, .056), (1, .69, .17, .07)))
+    if name == 'm3':
+        car = plates(car, layers, ((-1, .455, .26, .056), (1, .735, .25, .055)))
     if name == 'golf':
         car[:, 0] *= .905                # this model is drawn too wide
         if garage_name == 'golf':
             car = school(car, layers)
     if name == 'holiday':
         car = children(luggage(car, layers), layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday'):
+    if name == 'undercover':
+        car = patrol(car, layers)
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'm3', 'lamborghini'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':
@@ -653,4 +794,4 @@ def export(garage_name):
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or files:
-        export(name)
+        limit() if name == 'limit' else export(name)

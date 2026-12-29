@@ -57,6 +57,18 @@ for key, after in zip(order, order[1:]+[None]):
     panels.append((min(rows[0][0], at(key)-.1), until.get(key) or (at(after)-.1 if after else 60.), rows))
 
 
+@lru_cache(None)
+def limit(size):
+    """The speed limit as a big round sign."""
+    im = Image.new('RGBA', (1040, 1040))
+    pen = ImageDraw.Draw(im)
+    pen.ellipse((20, 20, 1020, 1020), fill='#F4F5F2')
+    pen.ellipse((38, 38, 1002, 1002), fill='#C8102E')
+    pen.ellipse((160, 160, 880, 880), fill='#F4F5F2')
+    pen.text((520, 640), show.limit, font=ImageFont.truetype('caption.woff', 350), fill='#111216', anchor='ms')
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def overlay(frame, t):
     scale = frame.width//540
 
@@ -81,6 +93,11 @@ def overlay(frame, t):
         if first <= t < end:
             for j, (since, label, value) in enumerate(rows):
                 row(since, 108+j*84, label, value, 38 if len(value) < 12 else 32)
+    if hasattr(show, 'limit') and t >= at('limit')-.05:
+        f = min(1, (t-at('limit')+.05)*4)
+        im = limit(int(190*scale*(1+.5*(1-f)**2)))
+        frame.paste(im, ((frame.width-im.width)//2, int(.33*frame.height)-im.height//2), im if f == 1 else
+                    im.getchannel('A').point(lambda a: a*f))
     i = bisect_right(starts, t+.05)-1
     if i >= 0 and t < starts[i]+1.25:
         im = pill(captions[i].upper(), scale)

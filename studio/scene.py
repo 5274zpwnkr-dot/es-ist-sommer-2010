@@ -28,7 +28,7 @@ paint = {'silver': (.57, .595, .62), 'white': (.95, .95, .93), 'black': (.06, .0
          'green': (.07, .2, .16), 'blue': (.1, .2, .44), 'red': (.55, .06, .06), 'grey': (.34, .37, .41)}
 traffic_paint = [paint[c] for c in ('blue', 'grey', 'green', 'white', 'black', 'red')]
 maps, bodies = [], []
-for name in names:
+for name in names+getattr(show, 'props', []):
     body = np.load(name+'.npy')
     body[body[:, 15] >= 0, 15] += sum(map(len, maps))
     maps.append(np.load(name+'-maps.npy'))
@@ -46,6 +46,7 @@ noise.use(0)
 program['grain'] = 0
 program['silhouette'].value = 0
 program['detail'].value = 1.
+program['alarm'].value = 0.
 
 
 def geometry(data):
@@ -54,7 +55,7 @@ def geometry(data):
 
 
 # Tyre radius per car, front axle and rear axle share one spin angle.
-radius = [float(b[b[:, 12] > 0, 12].mean()) for b in bodies]
+radius = [float(b[b[:, 12] > 0, 12].mean()) for b in bodies[:4]]
 cars = [geometry(b) for b in bodies]
 far = geometry(bodies[3][np.isin(bodies[3][:, 9], [2, 3, 4, 6, 15, 16, 19]) | (bodies[3][:, 12] > 0)])
 

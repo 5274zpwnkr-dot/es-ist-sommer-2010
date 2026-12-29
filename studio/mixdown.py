@@ -115,6 +115,18 @@ def road():
     for moment, width, side, power in ((1.95, .3, -1, .6), (pass1, .26, -1, 2.3), (pass2, .33, -1, 1.7),
                                      (at('lane')-.3, .2, 1, .6), (55.7, .3, -1, .5)):
         passby(fx, moment, width, side, power)
+    if hasattr(show, 'indicators'):      # tick, tock
+        for begin, end in ((at('sudden')-.55, at('rival')-.1),):
+            for k in range(int((end-begin)/.7)+1):
+                for off, tone in ((0, 2100), (.37, 1500)):
+                    q = clock(.05)
+                    put(fx, begin+k*.7+off, 1.1*(np.sin(tau*tone*q)+.6*noise(q, 1500, 6000))*np.exp(-q*130)*fade(q, .001, .01), .1)
+    for cue, later, long, power in getattr(show, 'siren', []):       # the two-tone horn, a fourth apart
+        q = clock(long)
+        high = (q % 1.) >= .5
+        f = np.where(high, 580., 435.)
+        horn = sum(np.sin(k*np.cumsum(f)*tau/rate)/k**1.1 for k in range(1, 9))
+        put(fx, at(cue)+later, power*horn*fade(q, .02, .5), 0)
     return fx
 
 
