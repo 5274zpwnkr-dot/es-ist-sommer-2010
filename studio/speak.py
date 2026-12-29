@@ -27,7 +27,7 @@ sf.write(name + '.wav', wav[0], rate)
 del model
 
 # Letters are spoken as syllables, so align those rather than the bare letter.
-letters = {'p': 'pe', 's': 'es', 'v': 'fau', 'w': 'we', 't': 'te', 'd': 'de', 'b': 'be', 'm': 'em'}
+letters = {'p': 'pe', 's': 'es', 'v': 'fau', 'w': 'we', 't': 'te', 'd': 'de', 'b': 'be', 'm': 'em', 'f': 'ef', 'g': 'ge'}
 
 
 def plain(word):
