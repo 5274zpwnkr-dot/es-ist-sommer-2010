@@ -12,8 +12,8 @@ credits = ('BMW M3 E46 by Ddiaz Design (CC BY-NC-SA 4.0), Lamborghini Murcielago
            'VW Passat Variant by KrStolorz, VW Golf IV by vasilebetivu62 (CC BY 4.0)')
 title = 'Sommer-2003'
 speed = 240                                          # km/h, spoken by the narrator
-voice = None
-takes = [1, 1, 1, 1, 1]
+voice = 'voice-sommer2003-52568133933'
+takes = [3, 3, 1, 2, 2]
 
 # Five recordings of a few lines each: (line, words).
 script = [
@@ -32,7 +32,7 @@ script = [
                  ('Spur', 'Spur.')])],
     [('sudden', [('Plötzlich', 'Plötzlich:')]),
      ('flash', [('Linker', 'Linker'), ('Blinker', 'Blinker'), ('im', 'im'), ('Rückspiegel', 'Rückspiegel.', 'mirror')]),
-     ('rival', [('Ein', 'Ein'), ('Lamborghini', 'Lamborghini', 'rival.name'), ('Murciélago', 'Murcielago.', 'rival.model')]),
+     ('rival', [('Ein', 'Ein'), ('Lamborghini', 'Lamborghini', 'rival.name'), ('Murciélago', 'Mursiélago.', 'rival.model')]),
      ('rival.engine', [('Zwölf', 'Zwölf'), ('Zylinder', 'Zylinder,', 'rival.liter')]),
      ('rival.stats', [('580', 'fünfhundertachtzig', 'rival.power'), ('PS', 'P S.', 'rival.ps')])],
     [('rival.sprint', [('In', 'In'), ('3,8', 'drei Komma acht', 'rival.seconds'), ('Sekunden', 'Sekunden'), ('auf', 'auf'),
