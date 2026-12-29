@@ -408,6 +408,24 @@ def child(hair, skin, shirt, style):
     return np.asarray(im)[::-1]
 
 
+def housings(car, hubs):
+    """Black wheel housings: the model leaves them open, and the sky shows through behind the wheels."""
+    middle = np.repeat(car[:, :3].reshape(-1, 3, 3).mean(1), 3, axis=0)
+    out = []
+    for y, z, *_ in hubs.values():
+        near = (np.hypot(middle[:, 1]-y, middle[:, 2]-z) < .47) & (car[:, 9] == 5) & (abs(middle[:, 1]) < 1.80)
+        car[near, 6:9], car[near, 9] = BLACK, 1
+        ring = [(y+.40*np.cos(q), z+.40*np.sin(q)) for q in np.linspace(-.45, np.pi+.45, 25)]
+        for side in (-1, 1):
+            for (b, c), (d, e) in zip(ring, ring[1:]):
+                n = (0, y-b, z-c)
+                for p in ((.56, y, z), (.56, b, c), (.56, d, e)):
+                    out.append([side*p[0], *p[1:], side, 0, 0, *BLACK, 1, 0, 0, 0, 0, 0, -1])
+                for p in ((.56, b, c), (.80, b, c), (.80, d, e), (.80, d, e), (.56, d, e), (.56, b, c)):
+                    out.append([side*p[0], *p[1:], *n, *BLACK, 1, 0, 0, 0, 0, 0, -1])
+    return np.concatenate((car, np.array(out, 'f4')))
+
+
 def agent(hair, moustache):
     """A plain-clothes officer: sunglasses, tie, no smile."""
     im = Image.new('RGBA', (1024, 1024))
@@ -470,13 +488,30 @@ def patrol(car, layers):
         for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):
             out.append([*(middle+across*a*half+up*b*high), *n, 1, 1, 1, kind, 0, 0, 0, (a*toward+1)/2, (b+1)/2, slot])
 
-    screen = car[(car[:, 9] == 3) & (car[:, 4] < -.3) & (car[:, 2] > .9) & (abs(car[:, 0]) < .7)]
-    lean = np.median(screen[:, 3:6], axis=0)
-    height = 1.10
-    y = np.interp(height, *zip(*sorted((float(c), float(b)) for b, c in screen[:, 1:3])))
-    for k, (x, hair, moustache) in enumerate(((-.28, (64, 44, 30), True), (.28, (150, 112, 62), False))):
+    # Drape the two men over the windscreen: undistorted from the front, flush with the glass from the side.
+    faces = car[car[:, 9] == 3].reshape(-1, 3, 16)[:, :, :3]
+    faces = faces[(faces[:, :, 1].max(1) < -.3) & (faces[:, :, 2].min(1) > .88)].astype('f8')
+    a, e, f = faces[:, 0], faces[:, 1]-faces[:, 0], faces[:, 2]-faces[:, 0]
+    area = e[:, 0]*f[:, 2]-e[:, 2]*f[:, 0]
+    good = abs(area) > 1e-9
+    a, e, f, area = a[good], e[good], f[good], area[good]
+
+    def pane(x, z):
+        dx, dz = x-a[:, 0], z-a[:, 2]
+        u, v = (dx*f[:, 2]-dz*f[:, 0])/area, (e[:, 0]*dz-e[:, 2]*dx)/area
+        hit = (u > -.01) & (v > -.01) & (u+v < 1.01)
+        return (a[hit, 1]+u[hit]*e[hit, 1]+v[hit]*f[hit, 1]).min()
+
+    steps = 10
+    for k, (x, hair, moustache) in enumerate(((-.25, (64, 44, 30), True), (.25, (150, 112, 62), False))):
         layers[f'agent {k}'] = agent(hair, moustache)
-        panel(screen, np.array([x, y, height]), .16, .16/abs(lean[1]/np.linalg.norm(lean)), len(layers)-1, 21, .012)
+        grid = np.array([[pane(x+(p/steps-.5)*.33, 1.125+(q/steps-.5)*.33) for p in range(steps+1)] for q in range(steps+1)])
+        for q in range(steps):
+            for p in range(steps):
+                for r, w in ((0, 0), (1, 0), (1, 1), (1, 1), (0, 1), (0, 0)):
+                    g, h = (p+r)/steps, (q+w)/steps
+                    out.append([x+(g-.5)*.33, grid[q+w, p+r]-.012, 1.125+(h-.5)*.33+.008, 0, -.53, .85, 1, 1, 1, 21, 0, 0, 0,
+                                g, h, len(layers)-1])
     glass = car[(car[:, 9] == 3) & (car[:, 1] > 1.6) & (car[:, 4] > .3) & (abs(car[:, 0]) < .62)]
     y = np.interp(1.13, *zip(*sorted((float(c), float(b)) for b, c in glass[:, 1:3])))
     layers['matrix'] = matrix_sign()
@@ -770,6 +805,7 @@ def export(garage_name):
         car = plates(car, layers, ((-1, .375, .26, .056), (1, .69, .17, .07)))
     if name == 'm3':
         car = plates(car, layers, ((-1, .455, .26, .056), (1, .735, .25, .055)))
+        car = housings(car, hubs)
     if name == 'golf':
         car[:, 0] *= .905                # this model is drawn too wide
         if garage_name == 'golf':

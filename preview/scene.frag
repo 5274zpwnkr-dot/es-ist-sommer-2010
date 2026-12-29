@@ -117,7 +117,7 @@ void main(){
             if(K==21.)col=base*vec3(.60,.66,.72)+env*(.10+.5*edge)+.5*spot;
             if(K>21.5&&K<23.5){
                 if(alarm<.5)discard;
-                if(K==22.)col=base*mix(.25,1.25,step(.28,fract(clock*1.35)))+env*.03;
+                if(K==22.)col=base*mix(.5,1.35,step(.16,fract(clock*1.35)))+env*.03;
                 else col=mix(base*.35+env*.2,vec3(.35,.62,1.35),step(.5,fract(clock*2.6))*step(.3,C.b));
             }
             if(K==20.)col=base*(.5+.28*skyward+.5*lit)+vec3(.05,.035,.02)*edge;

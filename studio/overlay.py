@@ -96,7 +96,7 @@ def overlay(frame, t):
     if hasattr(show, 'limit') and t >= at('limit')-.05:
         f = min(1, (t-at('limit')+.05)*4)
         im = limit(int(190*scale*(1+.5*(1-f)**2)))
-        frame.paste(im, ((frame.width-im.width)//2, int(.33*frame.height)-im.height//2), im if f == 1 else
+        frame.paste(im, (int(.72*frame.width)-im.width//2, int(.19*frame.height)-im.height//2), im if f == 1 else
                     im.getchannel('A').point(lambda a: a*f))
     i = bisect_right(starts, t+.05)-1
     if i >= 0 and t < starts[i]+1.25:

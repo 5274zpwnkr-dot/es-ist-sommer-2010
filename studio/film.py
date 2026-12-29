@@ -69,7 +69,7 @@ def picture(t, vp, eye, focus, section):
             continue
         if i < 3:
             yaw = -(track(t+.01)[i, 0]-track(t-.01)[i, 0])/.02/speed
-            hidden = i == 2 and t < pass1+.6
+            hidden = i == 2 and t < pass1+.6 and not (getattr(show, 'reveal', False) and t < cuts[1])
             s.draw(s.teaser if hidden else s.cars[i], pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw)
         else:
             s.draw(s.far if q > 32 else s.cars[3], pos, -1 if i < 9 else 1, s.traffic_paint[i % 6], t*100)
@@ -83,16 +83,21 @@ def picture(t, vp, eye, focus, section):
     return s.finish()
 
 
-def flare(frame, vp, point, power, color=(205, 226, 255)):
+def flare(frame, vp, point, power, color=(205, 226, 255), grow=1.):
     x, y, q = s.project(vp, point)
     if q < 1 or not (0 <= x < s.w and 0 <= y < s.h) or power <= 0:
         return
-    size = max(1.7*s.scale, 33*s.scale/q)
+    size = max(1.7*s.scale, 33*s.scale/q)*grow
     reach = int(size*12)
     l, u, r, b = max(0, int(x)-reach), max(0, int(y)-reach), min(s.w, int(x)+reach), min(s.h, int(y)+reach)
     dy, dx = np.ogrid[u:b, l:r]
     a, c = (dx-x)/size, (dy-y)/size
     glow = 1.45*np.exp(-(.44*a*a+c*c))+.53*np.exp(-.052*(a*a+c*c))+.29*np.exp(-.019*a*a-7*c*c)
+    if grow > 1:                         # an orange lamp must stay orange on yellow paint
+        glow = 1.1*np.exp(-.5*(a*a+c*c))+.22*np.exp(-.05*(a*a+c*c))
+        cover = (.45*power*glow).clip(0, 1)[:, :, None]
+        frame[u:b, l:r] += cover*(np.array(color)+[0, 95, 90]*(cover > .985)-frame[u:b, l:r])
+        return
     frame[u:b, l:r] += (power*glow)[:, :, None]*np.array(color)
 
 
@@ -105,18 +110,18 @@ def flash(t, begin, end):
 
 
 def blinker(t, begin, end):
-    return 1.5 if begin <= t < end and (t-begin) % .7 < .37 else 0.
+    return 2.2 if begin <= t < end and (t-begin) % .7 < .37 else 0.
 
 
 def headlights(frame, t, eye, vp, focus):
     _, cars = positions(t, focus)
     if hasattr(show, 'indicators'):
         # The left indicator of whoever wants to get past.
-        for car, begin, end in ((1, at('sudden')-.55, pass1+.2), (2, max(pass1+.6, at('must')-1.2), pass2)):
+        for car, begin, end in ((1, at('sudden')-.55, pass1+.2), (2, at('must')-.3, pass2)):
             (dx, dy, z), (x, y, _) = show.indicators[car-1], cars[car]
             ahead = eye[1]-y-dy
             if ahead > .14 and abs(eye[0]-x) < ahead*1.4 and (car == 2 or t < at('rival.model')+.4 or t > at('but')):
-                flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 138, 22))
+                flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 105, 0), 2.7)
     power = [0., flash(t, at('sudden')-.55, at('rival')-.3) if not hasattr(show, 'indicators') else .3*(t < at('rival')-.3), 0.]
     if t >= pass1+.6:
         power[2] = .42+(0. if hasattr(show, 'indicators') else flash(t, at('must')-.25, at('over')+.5))
