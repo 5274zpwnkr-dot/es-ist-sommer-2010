@@ -20,10 +20,10 @@ RUBBER = (.075, .08, .09)
 
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
-         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb',
+         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb',
          'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'm3': 4.492, 'lamborghini': 4.580}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'm3': 4.492, 'lamborghini': 4.580}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -130,6 +130,12 @@ def holiday(obj, mat, key):
 
 
 undercover = holiday
+
+
+def oma(obj, mat, key):
+    """Beige, with clear windows, so its interior and the people in it can be seen."""
+    return {'Paint': (8, (.70, .63, .50), False, False), 'Glass': (25, BLACK, False, False),
+            'Interior': (24, (.30, .29, .28), False, False)}.get(mat) or passat(obj, mat, key)
 
 
 def m3(obj, mat, key):
@@ -755,6 +761,9 @@ def export(garage_name):
                 block[:, 13] = (x-x.min())/np.ptp(x) if v[:, 1].mean() < 0 else (x.max()-x)/np.ptp(x)
                 block[:, 14] = .5
             chunks.append(block)
+    if name == 'oma':
+        import people
+        chunks += people.couple(layers)
     car = np.concatenate(chunks)
     # Real length, centred, tyres standing on the road.
     body = car[np.isin(car[:, 9], [2, 8])][:, :3]
@@ -764,7 +773,7 @@ def export(garage_name):
     origin[2] = tyres[:, 2].min()
     car[:, :3] = (car[:, :3]-origin)*scale
     car = keep(name, car, list(layers))
-    if name in ('passat', 'holiday', 'undercover'):
+    if name in ('passat', 'holiday', 'undercover', 'oma'):
         front = -1.345
         rear = car[car[:, 12] > 0].copy()
         middle = (rear[:, 1].min()+rear[:, 1].max())/2
@@ -814,7 +823,7 @@ def export(garage_name):
         car = children(luggage(car, layers), layers)
     if name == 'undercover':
         car = patrol(car, layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'm3', 'lamborghini'):
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'm3', 'lamborghini'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':

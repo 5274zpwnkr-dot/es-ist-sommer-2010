@@ -120,11 +120,19 @@ void main(){
                 if(K==22.)col=base*mix(.5,1.35,step(.16,fract(clock*1.35)))+env*.03;
                 else col=mix(base*.35+env*.2,vec3(.35,.62,1.35),step(.5,fract(clock*2.6))*step(.3,C.b));
             }
+            if(K==24.)col=base*(.60+.24*skyward+.42*max(0.,dot(n,normalize(vec3(-.35,-.7,.62)))));
             if(K==20.)col=base*(.5+.28*skyward+.5*lit)+vec3(.05,.035,.02)*edge;
         }
         col*=.73+.27*smoothstep(.02,.42,P.z);
     }
     if(silhouette==1)col=vec3(.024,.037,.057)+.035*col;
     float fog=1.-exp(-.00195*max(dist-15.,0.));
-    frag=vec4(mix(col,haze,fog),1.);
+    float solid=1.;
+    if(K==25.){                         // clear glass: only what it reflects
+        float edge=pow(1.-clamp(abs(dot(d,n)),0.,1.),4.);
+        vec3 r=reflect(d,n);
+        col=mix(vec3(.10,.13,.12),sky(vec3(r.xy,abs(r.z))),.45+.55*edge);
+        solid=.075+.6*edge;
+    }
+    frag=vec4(mix(col,haze,fog),solid);
 }

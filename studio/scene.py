@@ -56,7 +56,9 @@ def geometry(data):
 
 # Tyre radius per car, front axle and rear axle share one spin angle.
 radius = [float(b[b[:, 12] > 0, 12].mean()) for b in bodies[:4]]
-cars = [geometry(b) for b in bodies]
+clear = [b[b[:, 9] == 25] for b in bodies]            # clear windows are drawn last, over what is behind them
+glass = [geometry(b) if len(b) else None for b in clear]
+cars = [geometry(b[b[:, 9] != 25]) for b in bodies]
 far = geometry(bodies[3][np.isin(bodies[3][:, 9], [2, 3, 4, 6, 15, 16, 19]) | (bodies[3][:, 12] > 0)])
 
 
@@ -88,6 +90,15 @@ def draw(shape, move, sign=-1, color=(1, 1, 1), spin=0., yaw=0.):
     program['paint'].value = color
     program['spin'].value = spin
     shape.render()
+
+
+def pane(i, *place):
+    if glass[i]:
+        ctx.enable(gl.BLEND)
+        buffer.depth_mask = False
+        draw(glass[i], *place)
+        buffer.depth_mask = True
+        ctx.disable(gl.BLEND)
 
 
 def begin(positions, eye, vp, travel, clock):
