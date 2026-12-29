@@ -12,8 +12,8 @@ credits = ('BMW M3 E46 by Ddiaz Design (CC BY-NC-SA 4.0), Lamborghini Murcielago
            'VW Passat Variant by KrStolorz, VW Golf IV by vasilebetivu62 (CC BY 4.0)')
 title = 'Sommer-2003'
 speed = 240                                          # km/h, spoken by the narrator
-voice = 'voice-sommer2003-52568133933'
-takes = [3, 3, 1, 2, 2]
+voice = 'voice-sommer2003-52571499176'
+takes = [1, 3, 3, 3, 2]
 
 # Five recordings of a few lines each: (line, words).
 script = [
