@@ -386,7 +386,80 @@ def salesman(layers):
     strap = ribbon((.64, .30, 1.10), (.20, .14, .52), (0, -1, .1), trunk(body, .40, -.10), .046, (.10, .10, .11))
     head, face = load('heads.glb', 1, 'Material_0.011')
     head[:, 0] -= 2.96
+    blink = shut_eyes(head, face.copy(), ((-.045, .078, .052, .036), (.136, .082, .050, .036)), (.17, -.03))
     place(head, np.array([0, 0, -.36]), .43, spot+[0, -.02, .035], (.04, 0, 0))
     add('driver head', head, face, 26, spot+[0, 0, .03])
-    layers['driver head, chewing'] = face            # always the layer after the open eyes
-    return out+[strap]+sandwich(layers, (.362, -.165, 1.058), (.15, .1, .35))
+    layers['driver head, eyes shut'] = blink         # always the layer after the open eyes
+    return out+[strap, collar(body)]+sandwich(layers, (.362, -.165, 1.058), (.15, .1, .35))+drills(layers)
+
+
+def collar(body):
+    """A stand-up jacket collar around the neck, open at the throat."""
+    near = body[(body[:, 2] > .965) & (abs(body[:, 0]-.40) < .10) & (abs(body[:, 1]-.13) < .14), :3]
+    middle = np.array([.40, (near[:, 1].min()+near[:, 1].max())/2])
+    print('neck', near.min(0).round(3), near.max(0).round(3))
+    rows, red = [], (.62, .035, .06)
+    angles = np.linspace(-np.pi/2+.42, 1.5*np.pi-.42, 41)      # the gap faces forward (-y)
+    rings = [[np.array([middle[0]+a*np.cos(q), middle[1]+b*np.sin(q), z+.012*np.sin(q)]) for q in angles]
+             for a, b, z in ((.112, .100, .925), (.092, .086, .985), (.084, .078, 1.012), (.078, .072, 1.006), (.074, .068, .95))]
+    for low, high in zip(rings, rings[1:]):
+        for i in range(len(angles)-1):
+            quad = low[i], low[i+1], high[i+1], high[i]
+            n = np.cross(quad[1]-quad[0], quad[3]-quad[0])
+            n /= max(np.linalg.norm(n), 1e-9)
+            for k in (0, 1, 2, 2, 3, 0):
+                rows.append([*quad[k], *n, *red, 24, 0, 0, 0, 0, 0, -1])
+    return np.array(rows, 'f4')
+
+
+def drills(layers):
+    """Five Hilti TE 50 rotary hammers side by side in the boot: forty kilos."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath='te50.glb')
+    rows = []
+    for obj in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
+        if len(obj.data.polygons) > 1500:
+            bpy.context.view_layer.objects.active = obj
+            weld = obj.modifiers.new('weld', 'WELD')
+            weld.merge_threshold = 1e-3
+            thin = obj.modifiers.new('thin', 'DECIMATE')
+            thin.ratio = .22 if obj.active_material.name == 'Mat_1' else .10
+            for name in ('weld', 'thin'):
+                bpy.ops.object.modifier_apply(modifier=name)
+        mesh, mat = obj.data, obj.active_material
+        mesh.calc_loop_triangles()
+        color = next(n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Base Color']
+        mapped = bool(color.links)
+        if mapped:
+            node = color.links[0].from_node
+            while node.type != 'TEX_IMAGE':
+                node = next(i.links[0].from_node for i in node.inputs if i.links)
+            layers['drill'] = np.asarray(Image.open(io.BytesIO(node.image.packed_file.data)).convert('RGBA')
+                                         .resize((1024, 1024), Image.Resampling.LANCZOS))[::-1].copy()
+        world = np.array(obj.matrix_world)
+        turn = np.linalg.inv(world[:3, :3])
+        tint = (.86, .20, .05) if mapped else (.07, .07, .075) if mat.name == 'Mat.1_1' else (.80, .06, .04) if mat.name == 'PBR_1' else (.95,)*3
+        for tri in mesh.loop_triangles:
+            for loop, vertex in zip(tri.loops, tri.vertices):
+                n = np.array(mesh.corner_normals[loop].vector) @ turn
+                uv = mesh.uv_layers.active.data[loop].uv if mapped else (0, 0)
+                rows.append([*(world @ [*mesh.vertices[vertex].co, 1])[:3], *(n/max(1e-9, np.linalg.norm(n))), *tint, 24, 0, 0, 0,
+                             *uv, 0 if mapped else -1])
+    one = np.array(rows, 'f8')
+    one[one[:, 15] >= 0, 15] = list(layers).index('drill')
+    middle = (one[:, :3].min(0)+one[:, :3].max(0))/2
+    scale = .50/np.ptp(one[:, 0])
+    out = []
+    for k in range(5):
+        copy = one.copy()
+        side = (k-2)*.185
+        part = copy[:, :8].copy()
+        # Lying on its side, bit to the front, brand to the viewer behind the tailgate.
+        place(part, middle, scale, np.array([side, 1.62+.02*(-1)**k, .80]), DRILL_POSE)
+        copy[:, :6] = part[:, :6]
+        out.append(copy.astype('f4'))
+    print('drills', len(one)//3, 'triangles each')
+    return out
+
+
+DRILL_POSE = (0., 0., 1.57)

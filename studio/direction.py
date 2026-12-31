@@ -25,20 +25,23 @@ def smooth(x):
 
 def track(t):
     """Lane offset and road position of the three cars, relative to the hero."""
+    if hasattr(show, 'prologue') and t < at('year')-.15:       # the winner already fills the mirror
+        return np.array([[0, 0, 0], [0, -900, 0], [0, show.prologue(at, t), 0]], float)
     hero = 3.7*smooth((t-yield1)/1.35)
     rival = 3.7*smooth((t-yield2)/1.3)
     second = np.interp(t, [0, at('sudden')-1, at('flash'), at('mirror')+.6, at('rival.engine'), at('yield'), pass1-.25,
-                           pass1+.45, pass1+1.4, pass1+4, 60],
+                           pass1+.45, pass1+1.4, pass1+4, length],
                        [-420, -120, -58, -30, -17, -12.5, 0, 8.5, 13, 16, 15])
     third = np.interp(t, [0, pass1, at('but'), at('must'), at('right'), pass2, pass2+1.4, at('winner.fuel'),
-                          at('lane'), at('forever'), 60],
+                          at('lane'), at('forever'), length],
                       [-900, -300, -85, -30, -13, 0, 8, 11, 13, 16, 25])
     return np.array([[hero, 0., 0.], [rival, second, 0.], [0., second+third, 0.]])
 
 
 h, r, g = show.roofs
 # start, car, camera from -> to, aim from -> to, vertical field of view, shutter samples
-shots = [
+# An episode with fewer words brings its own shots.
+shots = show.middle(at, yield1, pass1, yield2, pass2) if hasattr(show, 'middle') else [
     (0 if not hasattr(show, 'opening') else at('year')-.15, 0, (13, -52, 62), (3.2, -17, 9), (-3, 12, 0), (.2, 3, .5), 60, 1),
     (at('road')-.12, 0, (-1.2, 21, 7.5), (.8, 11.5, 2.2), (.4, 0, .4), (0, .3, .5), 54, 1),
     (at('autobahn')-.1, 0, (2.9, -6.6, .7), (1.2, -6.0, 1.3), (0, -.3, .6), (0, -.6, .7), 55, 2),

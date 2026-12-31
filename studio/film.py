@@ -14,8 +14,9 @@ import scene as s
 from episode import show
 from direction import at, cuts, pass1, pass2, setup, speed, track, yield1
 from overlay import overlay
+from timeline import length
 
-rate, seconds = 30, 6
+rate, seconds = 30, length/10
 
 
 def positions(t, focus):
@@ -62,9 +63,12 @@ def picture(t, vp, eye, focus, section):
     s.program['alarm'].value = float(hasattr(show, 'alarm') and t >= show.alarm(at))
     if hasattr(show, 'acting'):
         s.program['oma'].value, s.program['opa'].value, s.program['blink'].value = show.acting(at, t)
+    if hasattr(show, 'chewing'):
+        s.program['chew'].value = show.chewing(at, t)
     windows = []
+    early = hasattr(show, 'prologue') and t < at('year')-.15
     for i, pos in enumerate(cars):
-        if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6 and focus != 2:
+        if i == 1 and t < at('sudden')-1.2 or i == 2 and t < pass1+.6 and focus != 2 and not early:
             continue
         x, y, q = s.project(vp, pos)
         pad = 4700*s.scale/max(q, 1)
@@ -131,6 +135,12 @@ def headlights(frame, t, eye, vp, focus):
             if ahead > .14 and abs(eye[0]-x) < ahead*1.4 and (car == 2 or t < at('rival.model')+.4 or t > at('but')):
                 flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 105, 0), 2.7)
     power = [0., flash(t, at('sudden')-.55, at('rival')-.3) if not hasattr(show, 'indicators') else .3*(t < at('rival')-.3), 0.]
+    if hasattr(show, 'prologue') and t < at('year')-.15:
+        (dx, dy, z), (x, y, _) = show.indicators[1], cars[2]
+        ahead = eye[1]-y-dy
+        if ahead > .14 and abs(eye[0]-x) < ahead*1.4:
+            flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, .25, at('year')), (255, 105, 0), 2.7)
+        power[2] = .42
     if t >= pass1+.6:
         power[2] = .42+(0. if hasattr(show, 'indicators') else flash(t, at('must')-.25, at('over')+.5))
     for (dx, dy, z), (x, y, _), p in zip(show.lamps, cars, power):
@@ -164,7 +174,7 @@ def encode(part):
                     '-r', str(rate), '-i', '-', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '15',
                     '-pix_fmt', 'yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
                     '-vf', 'scale=out_color_matrix=bt709', f'film{part}.mp4'], stdin=sp.PIPE)
-    for i in range(part*seconds*rate, (part+1)*seconds*rate):
+    for i in range(round(part*seconds*rate), round((part+1)*seconds*rate)):
         out.stdin.write(frame(i/rate).tobytes())
         if i % rate == 0:
             print(i//rate, flush=True)

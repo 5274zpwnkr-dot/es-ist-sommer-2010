@@ -20,10 +20,10 @@ RUBBER = (.075, .08, .09)
 
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
-         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb', 'hilti': 'undercover.glb',
+         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb', 'hilti': 'undercover.glb', 'turbo': 'turbo.glb', 'slr': 'slr.glb',
          'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb', 'f430': 'f430.glb', 'carreragt': 'carreragt.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'hilti': 4.682, 'm3': 4.492, 'lamborghini': 4.580, 'f430': 4.512, 'carreragt': 4.613}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'hilti': 4.682, 'turbo': 4.435, 'slr': 4.656, 'm3': 4.492, 'lamborghini': 4.580, 'f430': 4.512, 'carreragt': 4.613}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -200,6 +200,47 @@ def f430(obj, mat, key):
             'silver_brake': plain(1, (.4, .41, .43)), 'calliper_material': plain(1, (.75, .03, .03))}.get(mat)
 
 
+def turbo(obj, mat, key):
+    """The 996 Turbo in cobalt blue; the studio floor and its smoke stay behind."""
+    plain = lambda kind, color, spins=False: (kind, color, False, spins)  # noqa: E731
+    if mat.startswith('Porsche_911'):
+        return 8, (.035, .15, .50), False, False
+    return {**{m: plain(1, BLACK) for m in ('black_aluminium', 'black_chrome', 'black_matte', 'black_plastic', 'bottom', 'f_plastic1',
+                                            'f_plastic2', 'grill', 'r_plastic1', 'r_plastic2', 'radiator1', 'radiator2', 'skirt',
+                                            'splitter', 'doorline', 'exhaust_hole')},
+            'exhaust': plain(5, (.45, .46, .48)), 'gray_chrome': plain(1, (.35, .36, .38)), 'headlight_chrome': plain(6, (.62, .65, .70)),
+            'headlights': (6, None, True, False), 'brakelights': (6, None, True, False), 'side_turn_lights': plain(6, (.95, .5, .08)),
+            'hood_emblem': (1, None, True, False), 'Turbo': plain(5, (.6, .62, .65)), 'side_mirrors': plain(5, (.4, .42, .45)),
+            'brakedisk': plain(1, (.4, .41, .43), True), 'rim1': plain(9, (.76, .78, .81), True), 'rim2': plain(9, (.70, .72, .75), True),
+            'rim_bolts': plain(1, (.3, .31, .33), True), 'rim_emblem': (1, None, True, True),
+            'tire': plain(1, RUBBER, True), 'tire_side': plain(1, RUBBER, True),
+            'windoFS': plain(3, BLACK), 'windoR': plain(3, BLACK)}.get(mat)
+
+
+def slr(obj, mat, key):
+    """The SLR in silver; lamp covers off, so the four round headlights show."""
+    plain = lambda kind, color, spins=False: (kind, color, False, spins)  # noqa: E731
+    word = obj.rsplit('_', 1)[0]
+    if word in ('RIMS', 'TYRES', 'BREAK_DISCS', 'TYRE_BOLTS'):
+        return {'RIMS': plain(9, (.74, .76, .79), True), 'TYRES': plain(1, RUBBER, True),
+                'BREAK_DISCS': plain(1, (.36, .37, .39), True), 'TYRE_BOLTS': plain(1, (.4, .41, .43), True)}[word]
+    if word in ('FRONT_NET', 'mb_logo_net', 'FRONT_LIGHTS.001', 'BACK_BOTTOM_NET') or 'LICENSE' in word:
+        return None
+    if word == 'BACK_LIGHTS_GLASS':
+        return plain(6, (.62, .015, .02))
+    if word.startswith('BACK_LIGHTS') or word.startswith('BACK_LIGHT_'):
+        return None
+    if word in ('BACK_CENTER_LIGHTS', 'BACK_BOTTOM_RED_LIGHTS'):
+        return plain(6, (.62, .015, .02))
+    if 'back_lights.002' in mat:
+        return plain(6, (.95, .5, .08))
+    if word in ('FRONT_LIGHTS', 'FRONT_LIGHTS_METAL'):
+        return plain(6, (.60, .63, .67) if 'METAL' in word else (.92, .94, .97))
+    return {'mb_test': plain(8, (.40, .42, .45)), 'DIFFUSE': plain(1, BLACK), 'rubber': plain(1, BLACK), 'glass': plain(3, BLACK),
+            'black_gloss': plain(1, BLACK), 'metal': plain(5, (.6, .62, .65)), 'mirror': plain(5, (.5, .52, .55)),
+            'back_lights_mb.001': plain(6, (.85, .87, .9))}.get(mat)
+
+
 def carreragt(obj, mat, key):
     plain = lambda kind, color: (kind, color, False, False)  # noqa: E731
     return {'Union13Mtl': plain(6, (.62, .015, .02)), 'Union14Mtl': plain(6, (.62, .015, .02)),
@@ -212,7 +253,7 @@ def carreragt(obj, mat, key):
 
 def lighten(name):
     """Very fine models lose the triangles nobody can see at film size."""
-    share = {'f430': {'body_color': .11, 'black_rear': .12, 'difusor': .2, 'material': .3, 'silver_brake': .1, 'glass': .4,
+    share = {'slr': {'mb_test': .45, 'tyre_rin': .22, 'mirror.001': .4, 'rubber': .5}, 'f430': {'body_color': .11, 'black_rear': .12, 'difusor': .2, 'material': .3, 'silver_brake': .1, 'glass': .4,
                       'black_rubber': .15, 'tyre': .6, 'rear_lights__0': .3}}.get(name)
     if not share:
         return
@@ -231,7 +272,7 @@ def lighten(name):
                 weld = obj.modifiers.new('weld', 'WELD')
                 weld.merge_threshold = 1e-5
                 bpy.ops.object.modifier_apply(modifier='weld')
-            if len(obj.data.polygons) > 400:
+            if len(obj.data.polygons) > 400 and 'NET' not in obj.name:
                 obj.modifiers.new('thin', 'DECIMATE').ratio = ratio
                 bpy.ops.object.modifier_apply(modifier='thin')
                 obj.data.shade_smooth()
@@ -481,6 +522,34 @@ def wheels(car):
         tri[rim, :, 9], tri[rim, :, 6:9] = 9, (.72, .74, .77)
         tri[rim | axle, :, 12] = 1
         print('wheel', low.round(2), high.round(2), axle.sum(), rim.sum())
+    return car
+
+
+def level996(car):
+    """This model leans on its springs with the front wheels turned: stand it upright and steer it straight."""
+    def turned(rows, axis, centre):
+        """Rotate rows so that the given axle direction points along x."""
+        a = np.array(axis, float)/np.linalg.norm(axis)
+        a *= np.sign(a[0])
+        y = np.cross((0, 0, 1.), a)
+        y /= np.linalg.norm(y)
+        turn = np.array([a, y, np.cross(a, y)]).T
+        rows[:, :3] = (rows[:, :3]-centre) @ turn+centre
+        rows[:, 3:6] = rows[:, 3:6] @ turn
+
+    def hub(rows):
+        points = np.unique(rows[:, :3].round(4), axis=0)
+        centre = points.mean(0)
+        return centre, np.linalg.svd(points-centre, full_matrices=False)[2][2]
+    turned(car, (.997, .02, -.076), np.zeros(3))
+    for side in (-1, 1):
+        own = (car[:, 12] > 0) & (car[:, 1] < 0) & (car[:, 0]*side > 0)
+        rim = own & (abs(car[:, 6]-.76) < 1e-4)
+        centre, axis = hub(car[rim])
+        wheel = car[own]
+        turned(wheel, axis, centre)
+        car[own] = wheel
+        print('front wheel', side, centre.round(3), axis.round(3))
     return car
 
 
@@ -917,6 +986,8 @@ def export(garage_name):
     car = np.concatenate(chunks)
     if name == 'carreragt':
         car = wheels(car)
+    if name == 'turbo':
+        car = level996(car)
     # Real length, centred, tyres standing on the road.
     body = car[np.isin(car[:, 9], [2, 8])][:, :3]
     scale = lengths[name]/np.ptp(body[:, 1])
@@ -971,6 +1042,10 @@ def export(garage_name):
         car = plates(car, layers, ((1, .47, .26, .056),))
     if name == 'carreragt':
         car = plates(car, layers, ((1, .47, .26, .056),))
+    if name == 'turbo':
+        car = plates(car, layers, ((1, .43, .26, .056),))
+    if name == 'slr':
+        car = plates(car, layers, ((1, .70, .25, .054),))
     if name == 'm3':
         car = plates(car, layers, ((-1, .455, .26, .056), (1, .735, .25, .055)))
         car = housings(car, hubs)
@@ -984,7 +1059,7 @@ def export(garage_name):
         car = patrol(car, layers)
     if name == 'hilti':
         car = livery(car, layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'hilti', 'm3', 'lamborghini', 'f430', 'carreragt'):
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'hilti', 'm3', 'lamborghini', 'f430', 'carreragt', 'turbo', 'slr'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':

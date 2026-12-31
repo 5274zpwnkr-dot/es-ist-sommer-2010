@@ -5,7 +5,7 @@ uniform float signY;
 uniform float spin;
 uniform float yaw;
 uniform float clock;
-uniform float blink;
+uniform float blink, chew;
 uniform vec3 oma, opa;                  // nod, tilt and turn of the two heads
 in vec3 pos;
 in vec3 norm;
@@ -24,6 +24,11 @@ void main(){
         mat3 tilt=mat3(cos(a.y),0.,-sin(a.y), 0.,1.,0., sin(a.y),0.,cos(a.y));
         mat3 turn=mat3(cos(a.z),sin(a.z),0., -sin(a.z),cos(a.z),0., 0.,0.,1.);
         mat3 all=turn*tilt*nod;
+        if (kind<26.5) {                  // the jaw works from the mouth down to the chin
+            vec3 q=P-hub;
+            float jaw=(1.-smoothstep(.112,.146,q.z))*smoothstep(.035,.075,q.z)*smoothstep(.04,.11,-q.y);
+            P+=jaw*vec3(.35*chew,0.,-chew);
+        }
         P=hub+all*(P-hub);
         N=all*N;
         if (kind<26.5) UV.z+=blink;

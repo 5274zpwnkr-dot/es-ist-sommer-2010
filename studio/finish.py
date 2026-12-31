@@ -5,6 +5,10 @@ import sys
 
 import av
 
+from timeline import length
+
+total = round(length*30)
+
 
 def check(name, frames, sound):
     with av.open(name) as movie:
@@ -21,11 +25,11 @@ def check(name, frames, sound):
 
 if sys.argv[1:]:
     for name in sys.argv[1:]:
-        check(name, 1800, True)
+        check(name, total, True)
 else:
     parts = [f'film{i}.mp4' for i in range(10)]
     for part in parts:
-        check(part, 180, False)
+        check(part, total//10, False)
     Path('edit.txt').write_text(''.join(f"file '{p}'\n" for p in parts))
     sp.run(['ffmpeg', '-v', 'error', '-xerror', '-y', '-f', 'concat', '-i', 'edit.txt', '-c', 'copy', 'final.mp4'], check=True)
-    check('final.mp4', 1800, False)
+    check('final.mp4', total, False)

@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from direction import at, timing
 from episode import show
+from timeline import length
 
 GOLD = '#FFD43B'
 INK = '#0C0D10'
@@ -54,7 +55,7 @@ until = {'hero.sprint': at('sudden')-.75, 'rival.sprint': at('yield')-.2, 'winne
 panels = []
 for key, after in zip(order, order[1:]+[None]):
     rows = [(at(cue)-(.1 if j == 0 else 0), label, value) for j, (cue, label, value) in enumerate(show.panels[key])]
-    panels.append((min(rows[0][0], at(key)-.1), until.get(key) or (at(after)-.1 if after else 60.), rows))
+    panels.append((min(rows[0][0], at(key)-.1), until.get(key) or (at(after)-.1 if after else length), rows))
 
 
 @lru_cache(None)

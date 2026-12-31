@@ -13,7 +13,7 @@ import numpy as np
 from episode import show
 
 rate = 48000
-length = 60.
+length = float(getattr(show, 'length', 60))
 fixed = getattr(show, 'fixed', [('rival.name', 24.87), ('winner', 44.75), ('end', 56.45)])
 # Silence before each line at a natural pace. The long ones leave the road to the cars.
 pauses = dict(year=.3, road=.5, hero=.6, sudden=1.9, flash=.34, rival=1.1, but=3., winner=2.9, gag=.9, gag2=.6,

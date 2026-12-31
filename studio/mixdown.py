@@ -7,14 +7,18 @@ import numpy as np
 from scipy import ndimage, signal
 
 sys.path.append(str(Path(__file__).resolve().parent.parent/'mix'))
+import sound  # noqa: E402
+from episode import show  # noqa: E402
+from timeline import build, length  # noqa: E402
+
+sound.n = round(length*sound.rate)
 from sound import band, clock, db, empty, env, fade, level, n, noise, passby, print_mix, put, rate, rng, room, save, tau  # noqa: E402
 
 from direction import at, pass1, pass2, speed, yield1, yield2  # noqa: E402
-from episode import show  # noqa: E402
-from timeline import build  # noqa: E402
 
 bar = 240/138
-lift = getattr(show, 'lift', 22)          # the bar where the winner takes over
+# The bars where the rival is named, the winner takes over, and the last chord falls.
+rise, lift, last = getattr(show, 'bars', (12, getattr(show, 'lift', 22), 30))
 drop = 4.
 grid = lambda k: drop+k*bar  # noqa: E731   bar 12 lands exactly on the rival's name
 
@@ -24,7 +28,7 @@ written = [0, 4.85, 7.96, 10.53, 14.37, 16.98, 20.94, 24.09, 26.05, 29.5, 33.54,
            49.4, 51.42, 53.61, 55.96, 60]
 actual = [0, *(at(c) for c in ('hero', 'hero.engine', 'hero.power', 'hero.sprint', 'cruise', 'sudden', 'rival', 'rival.engine',
                                'rival.stats', 'rival.sprint')), yield1, pass1, yield2, pass2,
-          *(at(c) for c in ('winner', 'winner.engine', 'winner.power', 'gag', 'lane', 'forever')), 60]
+          *(at(c) for c in ('winner', 'winner.engine', 'winner.power', 'gag', 'lane', 'forever')), length]
 assert np.all(np.diff(actual) > 0), actual
 when = lambda t: float(np.interp(t, written, actual))  # noqa: E731
 
@@ -34,6 +38,7 @@ def voice():
     for x, start in build()[0]:
         t = np.arange(len(x))/rate
         i = round(start*rate)
+        x, t, i = x[max(0, -i):], t[max(0, -i):], max(0, i)
         dry[i:i+len(x)] += x*fade(t, .006, .02)
     # Studio chain close to the approved session: clean lows, presence, gentle compression.
     chain = ('highpass=f=72,equalizer=f=150:t=q:w=0.9:g=1,equalizer=f=430:t=q:w=1:g=-2,'
@@ -85,8 +90,8 @@ def engine(bus, start, end, keys, shifts, profile, pan, orders, growl, revs=1., 
 
 def road():
     fx = empty()
-    t = clock(60)
-    surface = env(t, [(0, .03), (1.9, .18), (3.2, .4), (8, .34), (9.6, .55), (11.2, .3), (18, .3), (20.2, .2), (22.5, .24),
+    t = clock(length)
+    surface = env(np.interp(t, actual, written), [(0, .03), (1.9, .18), (3.2, .4), (8, .34), (9.6, .55), (11.2, .3), (18, .3), (20.2, .2), (22.5, .24),
                       (24, .42), (33.4, .3), (33.6, .54), (35, .34), (38, .5), (40, .34), (43, .45), (49.3, .3),
                       (49.5, .54), (51, .32), (55.7, .35), (57, .16), (59.7, 0)])
     for side in (-.87, .87):
@@ -106,6 +111,11 @@ def road():
            [(40.4, 2300), (43, 3300), (47, 3650), (48.1, 3900), (48.35, 2900), (53, 3600), (56, 3900), (59.8, 3950)], [48.2],
            [(40.4, 0), (42, .4), (42.8, 1.25), (44, .75), (46, .65), (48, 1.05), (49.4, .8), (51.2, .9), (53.5, .7), (55.7, .85),
             (57.5, .35), (59.7, 0)], -.1, **show.sounds[2])
+    if hasattr(show, 'prologue'):        # the diesel that already sits on your bumper
+        end = at('year')-.1
+        scale = 4.85/at('hero')
+        engine(fx, 0, end*scale, [(0, 3500), (end*scale, 4100)], [], [(0, .9), (end*scale*.8, 1.5), (end*scale, .2)], 0, **show.sounds[2])
+        passby(fx, end, .3, -1, 1.6)
     for j in (1, 3, 5):                 # slower traffic brushing past on the right
         lead = j*62+20
         while lead/(speed-34) < yield1-5:
@@ -113,7 +123,7 @@ def road():
             passby(fx, put_at, .2, 1, .62 if put_at > 2 else .35)
             lead += 540
     for moment, width, side, power in ((1.95, .3, -1, .6), (pass1, .26, -1, 2.3), (pass2, .33, -1, 1.7),
-                                     (at('lane')-.3, .2, 1, .6), (55.7, .3, -1, .5)):
+                                     (at('lane')-.3, .2, 1, .6), (at('forever')-.26, .3, -1, .5)):
         passby(fx, moment, width, side, power)
     if hasattr(show, 'indicators'):      # tick, tock
         for begin, end in ((at('sudden')-.55, at('rival')-.1),):
@@ -157,8 +167,8 @@ def music():
     keys, lead, kit, low = empty(), empty(), empty(), empty()
     chords, hook = show.chords, show.hook
     six = bar/16
-    calm = {-3, -2, -1, 9, 10, 11, lift-2, lift-1, 30, 31, 32}
-    for k in range(-3, 32):
+    calm = {-3, -2, -1, rise-3, rise-2, rise-1, lift-2, lift-1, last, last+1, last+2}
+    for k in range(-3, last+2):
         root, chord = chords[k % 4]
         start, soft = grid(k), k in calm
         q = clock(bar+.35)
@@ -167,12 +177,12 @@ def music():
         # Rolling sixteenth-note arpeggio, opening up as each build progresses.
         opening = 700 if k < 0 else 1500+1900*min(1, (k % 12)/8)
         for s in range(16):
-            if k >= 30 and s > 0:
+            if k >= last and s > 0:
                 break
             m = chord[show.arpeggio[s % 4]]+12*(s % 3 == 2)+12
             q = clock(.2)
             put(lead, start+s*six, saw(q, m, opening, (0,))[:, 0]*np.exp(-q*17)*fade(q, .003, .03)*.34, .55*(-1)**s)
-        if 12 <= k < lift-2 or lift <= k < 30:
+        if rise <= k < lift-2 or lift <= k < last:
             for s, m, long in hook[k % 4]:
                 q = clock(long*six+.12)
                 lay(lead, start+s*six, saw(q, m, 3000)*(fade(q, .008, .12)*np.exp(-q*.9))[:, None]*.44)
@@ -197,7 +207,7 @@ def music():
                 q = clock(.24)
                 hit = sum(np.exp(-np.maximum(q-d, 0)*85)*(q > d) for d in (0, .011, .022))+.35*np.exp(-15*q)
                 put(kit, beat, .5*noise(q, 900, 7000)*hit*fade(q, .002), 0)
-    for k in (0, 12, lift):               # rising noise and snare roll into each drop, then a crash
+    for k in (0, rise, lift):               # rising noise and snare roll into each drop, then a crash
         q = clock(bar*1.5)
         put(kit, grid(k)-bar*1.5, noise(q, 1500, 9000)*(q/q[-1])**2.4*.34*fade(q, .01, .02))
         for s in range(16):
@@ -207,10 +217,10 @@ def music():
         put(kit, grid(k), noise(q, 4200, 13000)*np.exp(-q*2.3)*.4*fade(q, .002, .4), .2)
     q = clock(3.6)
     for m in show.last_chord:
-        lay(keys, grid(30), saw(q, m, 1500)*(fade(q, .01, 2.4)*np.exp(-q*.8))[:, None]*.3)
-    t = clock(60)
+        lay(keys, grid(last), saw(q, m, 1500)*(fade(q, .01, 2.4)*np.exp(-q*.8))[:, None]*.3)
+    t = clock(length)
     beat = ((t-drop) % (bar/4))/(bar/4)
-    pumping = np.isin(np.floor((t-drop)/bar).astype(int), [k for k in range(-3, 33) if k not in calm])
+    pumping = np.isin(np.floor((t-drop)/bar).astype(int), [k for k in range(-3, last+3) if k not in calm])
     duck = np.where(pumping, .3+.7*np.minimum(1, beat/.55)**1.4, 1.)
     echo = np.zeros_like(lead)
     for i in (1, 2, 3):
@@ -218,7 +228,7 @@ def music():
         echo[shift:] += (lead[:, ::-1] if i % 2 else lead)[:-shift]*.42**i
     wet = keys+lead+echo
     wet += .3*room(wet, 1.7, .03)
-    return (wet*duck[:, None]+kit+low)*env(t, [(0, 0), (.4, .6), (3.6, .8), (4, 1), (56, 1), (57.6, .75), (59.6, 0), (60, 0)])[:, None]
+    return (wet*duck[:, None]+kit+low)*env(t, [(0, 0), (.4, .6), (3.6, .8), (4, 1), (length-4, 1), (length-2.4, .75), (length-.4, 0), (length, 0)])[:, None]
 
 
 if __name__ == '__main__':
