@@ -20,10 +20,10 @@ RUBBER = (.075, .08, .09)
 
 files = {'ferrari': '1999_ferrari_360_modena.glb', 'veyron': 'bugatti_veyron.glb',
          'passat': '2000_volkswagen_passat_variant_b5_fl_lpmp.glb', 'bmw': '2005_bmw_m3_e46.glb',
-         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb',
+         'audi': 'audi.glb', 'porsche': 'porsche.glb', 'golf': 'golf.glb', 'holiday': 'holiday.glb', 'undercover': 'undercover.glb', 'oma': 'undercover.glb', 'hilti': 'undercover.glb',
          'm3': 'm3.glb', 'lamborghini': 'lamborghini.glb', 'f430': 'f430.glb', 'carreragt': 'carreragt.glb'}
 lengths = {'ferrari': 4.477, 'veyron': 4.462, 'passat': 4.682, 'bmw': 4.492,
-           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'm3': 4.492, 'lamborghini': 4.580, 'f430': 4.512, 'carreragt': 4.613}
+           'audi': 4.483, 'porsche': 4.430, 'golf': 4.149, 'holiday': 4.682, 'undercover': 4.682, 'oma': 4.682, 'hilti': 4.682, 'm3': 4.492, 'lamborghini': 4.580, 'f430': 4.512, 'carreragt': 4.613}
 
 
 # Each rule returns (kind, colour, use texture, spins with the wheel) or None to leave the part out.
@@ -136,6 +136,18 @@ def oma(obj, mat, key):
     """Beige, with clear windows, so its interior and the people in it can be seen."""
     return {'Paint': (8, (.70, .63, .50), False, False), 'Glass': (25, BLACK, False, False),
             'Interior': (24, (.10, .10, .11) if obj == 'Object_41' else (.40, .365, .32), False, False)}.get(mat) or passat(obj, mat, key)
+
+
+HILTI_RED = (.80, .012, .045)
+
+
+def hilti(obj, mat, key):
+    """The red company estate, with clear windows and its driver."""
+    if mat == 'Paint':
+        return 8, HILTI_RED, False, False
+    if mat == 'Interior':
+        return 24, (.10, .10, .11) if obj == 'Object_41' else (.30, .30, .31), False, False
+    return oma(obj, mat, key)
 
 
 def m3(obj, mat, key):
@@ -277,7 +289,7 @@ def keep(name, car, layers):
         uv = tri[:, :, 13:15].mean(1)
         lamp &= (uv[:, 0] > .66) & (1-uv[:, 1] > .09) & (1-uv[:, 1] < .42)
         tri[lamp, :, 9] = 6
-    if name == 'oma':                    # dashboard and doors darker than the velour seats
+    if name in ('oma', 'hilti'):                    # dashboard and doors darker than the velour seats
         dark = (kind == 24) & (tri[:, 0, 15] < 0) & (abs(tri[:, 0, 6]-.40) < 1e-3) & ((middle[:, 1] < np.where(middle[:, 2] > .62, -.27, -.45)) | (abs(middle[:, 0]) > .66)
                                                                                          | (abs(middle[:, 0]) < .14) & (middle[:, 1] < .45))
         tri[dark, :, 6:9] = .15, .15, .16
@@ -293,6 +305,59 @@ def keep(name, car, layers):
             good &= ~((uv[:, 0] > x0) & (uv[:, 0] < x1) & (1-uv[:, 1] > y0) & (1-uv[:, 1] < y1)
                       & (tri[:, 0, 15] == layers.index('golf Extra200%d1Mtl' % (7 if count == 5 else 8))))
     return tri[good].reshape(-1, 16)
+
+
+def livery(car, layers):
+    """Company lettering that is part of the paint: the bodywork itself carries the picture, curves, gaps and all."""
+    def name_on(size, width):
+        im = Image.new('RGB', (size[0]*2, size[1]*2), tuple(round(255*c) for c in HILTI_RED))
+        pen = ImageDraw.Draw(im)
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 400)
+        a, b, c, d = pen.textbbox((0, 0), 'HILTI', font=font)
+        word = Image.new('L', (c-a, d-b))
+        ImageDraw.Draw(word).text((-a, -b), 'HILTI', font=font, fill=255)
+        wide = round(im.width*width)
+        word = word.resize((wide, round(im.height*.78)), Image.Resampling.LANCZOS)
+        im.paste((250, 250, 248), ((im.width-wide)//2, round(im.height*.11)), word)
+        return np.asarray(im.convert('RGBA').resize((1024, 1024), Image.Resampling.LANCZOS))[::-1]
+
+    layers['livery'] = name_on((1600, 420), .92)
+    slot = len(layers)-1
+    # Where the paint faces, the point in the middle, the reader's right and up, and half the width and height.
+    spots = [((1, 0, 0), (0, -.235, .722), (0, 1, 0), (0, 0, 1), .335, .090),
+             ((-1, 0, 0), (0, -.235, .722), (0, -1, 0), (0, 0, 1), .335, .090),
+             ((0, -.35, .94), (0, -1.50, 0), (1, 0, 0), (0, 1, 0), .40, .125)]
+    for facing, middle, right, up, wide, high in spots:
+        facing, middle, right, up = (np.array(q, float) for q in (facing, middle, right, up))
+        tri = car.reshape(-1, 3, 16)
+        flat = np.stack(((tri[:, :, :3]-middle) @ right/wide, (tri[:, :, :3]-middle) @ up/high), -1)
+        side = tri[:, :, :3].mean(1) @ facing
+        touch = ((tri[:, 0, 9] == 8) & (tri[:, 0, 15] < 0) & (tri[:, :, 3:6].mean(1) @ facing > .45) & (side > .35)
+                 & (flat.min(1) < 1).all(1) & (flat.max(1) > -1).all(1))
+        out = []
+        for t, f in zip(tri[touch], flat[touch]):
+            inside = [np.hstack((v, g)) for v, g in zip(t, f)]
+            for axis in (16, 17):
+                for sign in (-1, 1):
+                    keep, rest = [], []
+                    for p, q in zip(inside, inside[1:]+inside[:1]):
+                        a, b = 1-sign*p[axis], 1-sign*q[axis]
+                        (keep if a >= 0 else rest).append(p)
+                        if a*b < 0:
+                            cut = p+(q-p)*a/(a-b)
+                            keep.append(cut)
+                            rest.append(cut)
+                    for k in range(1, len(rest)-1):
+                        out += [rest[0][:16], rest[k][:16], rest[k+1][:16]]
+                    inside = keep
+            for k in range(1, len(inside)-1):
+                for p in (inside[0], inside[k], inside[k+1]):
+                    row = p[:16].copy()
+                    row[13:16] = *(p[16:18]*.499+.5), slot
+                    out.append(row)
+        print('livery', facing, touch.sum(), 'pieces', len(out)//3)
+        car = np.concatenate((tri[~touch].reshape(-1, 16), np.array(out, 'f4').reshape(-1, 16)))
+    return car
 
 
 def lettering(size, back, ink, border=None):
@@ -846,9 +911,9 @@ def export(garage_name):
                 block[:, 13] = (x-x.min())/np.ptp(x) if v[:, 1].mean() < 0 else (x.max()-x)/np.ptp(x)
                 block[:, 14] = .5
             chunks.append(block)
-    if name == 'oma':
+    if name in ('oma', 'hilti'):
         import people
-        chunks += people.couple(layers)
+        chunks += people.couple(layers) if name == 'oma' else people.salesman(layers)
     car = np.concatenate(chunks)
     if name == 'carreragt':
         car = wheels(car)
@@ -863,7 +928,7 @@ def export(garage_name):
     car[head, 10:13] = (car[head, 10:13]-origin)*scale
     print(name, 'scale', scale.round(4), 'origin', origin.round(3))
     car = keep(name, car, list(layers))
-    if name in ('passat', 'holiday', 'undercover', 'oma'):
+    if name in ('passat', 'holiday', 'undercover', 'oma', 'hilti'):
         front = -1.345
         rear = car[(car[:, 12] > 0) & (car[:, 9] < 24)].copy()
         middle = (rear[:, 1].min()+rear[:, 1].max())/2
@@ -917,7 +982,9 @@ def export(garage_name):
         car = children(luggage(car, layers), layers)
     if name == 'undercover':
         car = patrol(car, layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'm3', 'lamborghini', 'f430', 'carreragt'):
+    if name == 'hilti':
+        car = livery(car, layers)
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'hilti', 'm3', 'lamborghini', 'f430', 'carreragt'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':

@@ -304,3 +304,89 @@ def couple(layers):
     place(head, np.array([.02, 0, -.36]), .43, spot+[-.01, -.02, .035], (.06, -.30, -.10))
     add('opa head', head, face, 27, spot+[0, 0, .03])
     return out+straps+dessert(layers)
+
+
+def sandwich(layers, spot, tilt):
+    """A bread roll cut open, with a thick slice of Leberkaese."""
+    data, picture = load('roll.glb')
+    low, high = data[:, :3].min(0), data[:, :3].max(0)
+    middle, size = (low+high)/2, (high-low).max()
+    data[:, :3] = (data[:, :3]-middle)/size
+    gap = .11
+    tri = data.reshape(-1, 3, 8)
+    top = tri[:, :, 2].mean(1) > 0
+    tri[top, :, 2] = np.maximum(tri[top, :, 2], 0)+gap
+    tri[~top, :, 2] = np.minimum(tri[~top, :, 2], 0)-gap
+    half = np.ptp(data[:, :2], axis=0)/2*.96
+    around = np.linspace(0, 2*np.pi, 49)
+    edge = np.stack((np.sign(np.cos(around))*abs(np.cos(around))**.55*half[0]*(1+.03*np.sin(5*around)),
+                     np.sign(np.sin(around))*abs(np.sin(around))**.55*half[1]*(1+.03*np.cos(7*around))), 1)
+    meat, crumb, crust = (.83, .52, .44), (.93, .85, .68), (.62, .33, .17)
+    slab = []
+    def quad(points, normal, color):
+        for k in (0, 1, 2, 2, 3, 0):
+            slab.append([*points[k], *normal, *color, 24, 0, 0, 0, 0, 0, -1])
+    for a, b in zip(edge, edge[1:]):
+        n = np.array([*(a+b), 0.])
+        n /= np.linalg.norm(n)
+        for z0, z1, grow, color in ((-gap*.95, gap*.55, 1.05, meat), (gap*.55, gap*.95, 1.04, crust),
+                                    (-gap*1.5, -gap*.9, .95, crumb), (gap*.9, gap*1.5, .95, crumb)):
+            quad([[*(a*grow), z0], [*(b*grow), z0], [*(b*grow), z1], [*(a*grow), z1]], n, color)
+        for z, up, color in ((gap*.95, 1, crust), (-gap*.95, -1, meat)):
+            quad([[0, 0, z], [*(a*1.05), z], [*(b*1.05), z], [0, 0, z]], (0, 0, up), color)
+    slab = np.array(slab, 'f8')
+    for part in (data, slab):
+        part[:, 3:6] /= np.maximum(1e-9, np.linalg.norm(part[:, 3:6], axis=1, keepdims=True))
+        place(part, np.zeros(3), .125, np.array(spot, float), tilt)
+    layers['roll'] = picture
+    return [block(data, len(layers)-1), slab.astype('f4')]
+
+
+def salesman(layers):
+    """The man from Hilti: one hand on the wheel, a Leberkaese roll in the other."""
+    out = []
+
+    def add(name, data, picture, *moving):
+        layers[name] = picture
+        out.append(block(data, len(layers)-1, *moving))
+
+    body, cloth = load('manbody.glb', .6)
+    body = cut(body, lambda m: (m[:, 2] < .64) & (m[:, 2] > -.30))
+    tri = body.reshape(-1, 3, 8)
+    u, v = np.clip((tri[:, :, 6:8].mean(1)*1024).astype(int), 0, 1023).T
+    tone = cloth[v, u, :3].astype(int)
+    beard = (tri[:, :, 2].mean(1) > .48) & (tone.min(1) > 125) & (np.ptp(tone, axis=1) < 60)
+    body = tri[~beard].reshape(-1, 8)
+
+    def jacket(at, old):                             # the olive jacket becomes a red work jacket
+        olive = smooth(old[:, 1]-old[:, 2], 4, 16)*(1-smooth(old[:, 0]-old[:, 1], 28, 48))
+        light = old.mean(1)/95
+        return old+olive[:, None]*(np.array([178, 14, 22])*light[:, None]-old)
+    cloth = bake(body, cloth, np.ones(len(body)//3, bool), jacket)
+    cloth = match_skin(body, cloth, lambda m: (abs(m[:, 0]) > .61) & (m[:, 2] < .1) | (m[:, 2] > .55) & (abs(m[:, 0]) < .1),
+                       (.92, 1.10, 1.28))
+    scale, base, spot = .84, np.array([0, 0, .56]), np.array([.40, .13, .92])
+
+    def back(p):
+        return (np.array(p, float)-spot)/scale+base
+    for side in (-1, 1):
+        old = [np.array([side*x, .02, z]) for x, z in ((.20, .50), (.44, .24), (.62, .05), (.68, -.014), (.72, -.057), (.76, -.10))]
+        if side > 0:                                 # left hand on the wheel
+            rim, near = np.array([.552, -.43, .935]), np.array([0, .94, .34])
+            grip = lambda out, up: back(rim+[out, 0, 0]+near*up)  # noqa: E731
+            new = [old[0], back([.61, -.13, .81]), grip(.034, .066), grip(.030, -.012), grip(.004, -.036), grip(-.030, -.014)]
+            ups = [np.array([0, -.3, 1.])]*2+[np.array([0, -.34, .94])]*3
+        else:                                        # right hand brings the roll to the mouth
+            new = [old[0], back([.12, -.11, .80]), back([.285, -.155, .965]), back([.325, -.17, 1.01]),
+                   back([.355, -.20, 1.035]), back([.385, -.215, 1.035])]
+            ups = [np.array([0, -1., .2])]*2+[np.array([-.5, -.8, .3])]*3
+        bend(body, old, new, np.array([0, -1., 0]), ups, .15)
+    place(body, base, scale, spot)
+    add('driver body', body, cloth)
+    strap = ribbon((.64, .30, 1.10), (.20, .14, .52), (0, -1, .1), trunk(body, .40, -.10), .046, (.10, .10, .11))
+    head, face = load('heads.glb', 1, 'Material_0.011')
+    head[:, 0] -= 2.96
+    place(head, np.array([0, 0, -.36]), .43, spot+[0, -.02, .035], (.04, 0, 0))
+    add('driver head', head, face, 26, spot+[0, 0, .03])
+    layers['driver head, chewing'] = face            # always the layer after the open eyes
+    return out+[strap]+sandwich(layers, (.362, -.165, 1.058), (.15, .1, .35))
