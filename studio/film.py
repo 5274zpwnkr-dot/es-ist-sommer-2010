@@ -12,7 +12,7 @@ from PIL import Image
 
 import scene as s
 from episode import show
-from direction import at, cuts, pass1, pass2, setup, speed, track, yield1
+from direction import at, cuts, park, pass1, pass2, road, setup, speed, track, yield1
 from overlay import overlay
 from timeline import length
 
@@ -22,7 +22,7 @@ rate, seconds = 30, length/10
 def positions(t, focus):
     """All sixteen cars around the tracked one, which stays at y = 0."""
     here = track(t)
-    travel = t*speed+here[focus, 1]
+    travel = road(t)+here[focus, 1]
     here[:, 1] -= here[focus, 1]
     cars = list(here)
     cut = cuts[bisect_right(cuts, t)-1]
@@ -60,6 +60,7 @@ def picture(t, vp, eye, focus, section):
     travel, cars = positions(t, focus)
     cars[list(obstructing(section)), 1] = -900.
     s.begin(cars, eye, vp, travel, t)
+    s.program['rest'].value = float(t >= park)
     s.program['alarm'].value = float(hasattr(show, 'alarm') and t >= show.alarm(at))
     if hasattr(show, 'acting'):
         s.program['oma'].value, s.program['opa'].value, s.program['blink'].value = show.acting(at, t)
@@ -75,20 +76,21 @@ def picture(t, vp, eye, focus, section):
         if not (i == focus or q > -3 and -pad < x < s.w+pad and -pad < y < s.h+pad and q < 330):
             continue
         if i < 3:
-            yaw = -(track(t+.01)[i, 0]-track(t-.01)[i, 0])/.02/speed
+            yaw = -(track(t+.01)[i, 0]-track(t-.01)[i, 0])/.02/speed if abs(t-park) > .03 else 0.
             hidden = i == 2 and t < pass1+.6 and not getattr(show, 'reveal', False)
             place = pos, -1, s.paint['silver'], (travel+pos[1])/s.radius[i], yaw
-            s.draw(s.teaser if hidden else s.cars[i], *place)
+            k = show.double(at, t) if i == 2 and hasattr(show, 'double') else i      # the same car, another scene
+            s.draw(s.teaser if hidden else s.cars[k], *place)
             if not hidden:
-                windows.append((i, *place))
+                windows.append((k, *place))
         else:
             s.draw(s.far if q > 32 else s.cars[3], pos, -1 if i < 9 else 1, s.traffic_paint[i % 6], t*100)
     if hasattr(show, 'roadside'):        # signs that stand still while the cars drive past
-        for prop, x, y in show.roadside(at, lambda t: t*speed+track(t)[0, 1]):
+        for prop, x, y in show.roadside(at, road):
             if -30 < y-travel < 330:
                 s.draw(s.cars[prop], (x, y-travel, 0), 1)
     # The roadside is finite; recentre it only on a cut.
-    block = round((speed*cuts[section]+track(cuts[section])[focus, 1])/540)*540
+    block = round((road(cuts[section])+track(cuts[section])[focus, 1])/540)*540
     s.draw(s.road, (0, block-travel, 0), 1)
     for place in windows:
         s.pane(*place)
@@ -134,6 +136,10 @@ def headlights(frame, t, eye, vp, focus):
             ahead = eye[1]-y-dy
             if ahead > .14 and abs(eye[0]-x) < ahead*1.4 and (car == 2 or t < at('rival.model')+.4 or t > at('but')):
                 flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 105, 0), 2.7)
+    if t >= park:                        # he never cancels his indicator
+        (dx, dy, z), (x, y, _) = show.indicators[1], cars[2]
+        flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, park, 1e9), (255, 105, 0), 2.7)
+        return
     power = [0., flash(t, at('sudden')-.55, at('rival')-.3) if not hasattr(show, 'indicators') else .3*(t < at('rival')-.3), 0.]
     if hasattr(show, 'prologue') and t < at('year')-.15:
         (dx, dy, z), (x, y, _) = show.indicators[1], cars[2]

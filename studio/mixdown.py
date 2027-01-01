@@ -14,7 +14,7 @@ from timeline import build, length  # noqa: E402
 sound.n = round(length*sound.rate)
 from sound import band, clock, db, empty, env, fade, level, n, noise, passby, print_mix, put, rate, rng, room, save, tau  # noqa: E402
 
-from direction import at, pass1, pass2, speed, yield1, yield2  # noqa: E402
+from direction import at, park, pass1, pass2, speed, yield1, yield2  # noqa: E402
 
 bar = 240/138
 # The bars where the rival is named, the winner takes over, and the last chord falls.
@@ -131,6 +131,18 @@ def road():
                 for off, tone in ((0, 2100), (.37, 1500)):
                     q = clock(.05)
                     put(fx, begin+k*.7+off, 1.1*(np.sin(tau*tone*q)+.6*noise(q, 1500, 6000))*np.exp(-q*130)*fade(q, .001, .01), .1)
+    if park < length:                    # engine off: birds, a stray car, and the indicator he forgot
+        fx *= env(t, [(0, 1), (park-.04, 1), (park+.10, .045), (length, .045)])[:, None]
+        for k in range(int((length-park)/.7)+1):
+            for off, tone in ((0, 1900), (.37, 1350)):
+                q = clock(.05)
+                put(fx, park+k*.7+off, 2.6*(np.sin(tau*tone*q)+.6*noise(q, 1500, 6000))*np.exp(-q*130)*fade(q, .001, .01), .1)
+        for begin, low, count, side in ((.9, 3300, 4, -.7), (1.7, 4200, 3, .6), (2.4, 3600, 5, -.4), (3.3, 4400, 3, .8), (4.1, 3400, 4, -.6), (4.8, 4100, 3, .5)):
+            for k in range(count):
+                q = clock(.085)
+                sweep = low*(1+.22*np.sin(np.pi*q/q[-1]))+k*70
+                put(fx, park+begin+k*.125, .85*np.sin(np.cumsum(sweep)*tau/rate)*fade(q, .012, .03), side)
+        passby(fx, park+2.9, .55, -.8, .55)
     for cue, later, long, power in getattr(show, 'siren', []):       # the two-tone horn, a fourth apart
         q = clock(long)
         high = (q % 1.) >= .5

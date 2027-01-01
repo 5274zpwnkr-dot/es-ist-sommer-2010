@@ -3,7 +3,7 @@ uniform vec3 eye, paint;
 uniform vec3 cars[16];
 uniform sampler2D grain;
 uniform sampler2DArray maps;
-uniform float travel, clock, detail, alarm;
+uniform float travel, clock, detail, alarm, rest;
 uniform int silhouette;
 in vec3 P,N,C,UV;
 flat in float K;
@@ -28,6 +28,8 @@ void main(){
     if(K==10.) {
         frag=vec4(sky(d),1);return;
     }
+    bool bay=rest>0.&&P.x>14.6&&P.x<26.5;      // a lay-by behind the crash barrier
+    if(rest>0.&&(K==12.&&P.x>13.4||K==13.&&P.x>6.)&&P.x<33.&&abs(P.y)<75.) discard;
     if(K==11.) {
         float x=abs(P.x+4.0)-4.0;
         float y=P.y+travel;
@@ -35,21 +37,24 @@ void main(){
         float rough=noise2(uv*vec2(.085,.012));
         float patch=noise2(uv*.0035);
         float aa=clamp(fwidth(x)*.63,.012,.22);
-        if(x< -2.35 || x>12.2){
+        if((x< -2.35 || x>12.2) && !bay){
             col=mix(vec3(.33,.48,.17),vec3(.76,.79,.33),patch*.68+rough*.25);
             if(x>15.)col*=.72+.24*noise2(uv*.001);
             col*=1.+detail*exp(-dist*.02)*(.5*(noise2(uv*vec2(.21,.05))-.5));
         } else {
+            if(bay) uv=vec2(x*1.7,y*.9);            // standing still: no streaks
+            if(bay) rough=noise2(uv*.055);
             float line=max(stripe(x+1.85,.106,aa),stripe(x-9.25,.106,aa));
             float dash=abs(mod(y,18.)-9.);
             float fade=clamp(fwidth(y),.09,2.);
             line=max(line,max(stripe(x-1.85,.09,aa),stripe(x-5.55,.09,aa))*stripe(dash,3.,fade));
+            if(bay) line=max(stripe(P.x-18.7,.07,aa),stripe(mod(P.y+3.1,6.2)-3.1,.07,clamp(fwidth(y),.02,.5))*step(18.7,P.x)*step(P.x,21.4));
             float track=abs(abs(mod(x+1.85,3.7)-1.85)-.77);
             float asphalt=.29+.12*rough+.065*patch-.028*exp(-track*track*6.);
             asphalt+=.16*pow(1.-abs(d.z),8.);
             // Finer surface from the holiday episode on: chippings, mended seams, oil in the middle of the lane.
             float close=detail*exp(-dist*.055);
-            asphalt+=close*(.075*(noise2(uv*vec2(.31,.045))-.5)+.05*(noise2(uv*vec2(.9,.12))-.5));
+            asphalt+=close*(.075*(noise2(uv*(bay?vec2(.31,.29):vec2(.31,.045)))-.5)+.05*(noise2(uv*(bay?vec2(.9,.85):vec2(.9,.12)))-.5));
             asphalt-=detail*(.03*exp(-pow((mod(x+1.85,3.7)-1.85)*2.6,2.))+.05*stripe(mod(x+1.62,3.7),.012,aa)*exp(-dist*.02));
             col=mix(vec3(asphalt)*vec3(.94,.965,1.),vec3(.99,.985,.939),line);
             float shadow=1.;

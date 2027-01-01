@@ -342,8 +342,11 @@ def sandwich(layers, spot, tilt):
     return [block(data, len(layers)-1), slab.astype('f4')]
 
 
-def salesman(layers):
-    """The man from Hilti: one hand on the wheel, a Leberkaese roll in the other."""
+def salesman(layers, mood='hilti'):
+    """The man from Hilti: one hand on the wheel, a Leberkaese roll in the other.
+
+    In a hurry ("termin") both hands hold the wheel; then, and in his lunch break ("pause"), a drill rides beside him.
+    """
     out = []
 
     def add(name, data, picture, *moving):
@@ -372,9 +375,14 @@ def salesman(layers):
     for side in (-1, 1):
         old = [np.array([side*x, .02, z]) for x, z in ((.20, .50), (.44, .24), (.62, .05), (.68, -.014), (.72, -.057), (.76, -.10))]
         if side > 0:                                 # left hand on the wheel
-            rim, near = np.array([.552, -.43, .935]), np.array([0, .94, .34])
+            rim, near = np.array([.552 if mood != 'termin' else .508, -.43, .935]), np.array([0, .94, .34])
             grip = lambda out, up: back(rim+[out, 0, 0]+near*up)  # noqa: E731
             new = [old[0], back([.61, -.13, .81]), grip(.034, .066), grip(.030, -.012), grip(.004, -.036), grip(-.030, -.014)]
+            ups = [np.array([0, -.3, 1.])]*2+[np.array([0, -.34, .94])]*3
+        elif mood == 'termin':                       # and so does the right one
+            rim, near = np.array([.304, -.43, .935]), np.array([0, .94, .34])
+            grip = lambda out, up: back(rim+[-out, 0, 0]+near*up)  # noqa: E731
+            new = [old[0], back([.17, -.13, .81]), grip(.034, .066), grip(.030, -.012), grip(.004, -.036), grip(-.030, -.014)]
             ups = [np.array([0, -.3, 1.])]*2+[np.array([0, -.34, .94])]*3
         else:                                        # right hand brings the roll to the mouth
             new = [old[0], back([.12, -.11, .80]), back([.285, -.155, .965]), back([.325, -.17, 1.01]),
@@ -388,9 +396,15 @@ def salesman(layers):
     head[:, 0] -= 2.96
     blink = shut_eyes(head, face.copy(), ((-.045, .078, .052, .036), (.136, .082, .050, .036)), (.17, -.03))
     place(head, np.array([0, 0, -.36]), .43, spot+[0, -.02, .035], (.04, 0, 0))
+    tri = head.reshape(-1, 3, 8)
+    middle = tri[:, :, :3].mean(1)                   # the sculpted bust must not show through the shoulders
+    head = tri[~((middle[:, 2] < 1.0) & (np.hypot(middle[:, 0]-.40, middle[:, 1]-.15) > .078))].reshape(-1, 8)
     add('driver head', head, face, 26, spot+[0, 0, .03])
     layers['driver head, eyes shut'] = blink         # always the layer after the open eyes
-    return out+[strap, collar(body)]+sandwich(layers, (.362, -.165, 1.058), (.15, .1, .35))+drills(layers)
+    out += [strap, collar(body)]
+    if mood != 'termin':
+        out += sandwich(layers, (.362, -.165, 1.058), (.15, .1, .35))
+    return out+drills(layers, 5 if mood != 'pause' else 0, mood != 'hilti')
 
 
 def collar(body):
@@ -412,8 +426,8 @@ def collar(body):
     return np.array(rows, 'f4')
 
 
-def drills(layers):
-    """Five Hilti TE 50 rotary hammers side by side in the boot: forty kilos."""
+def drills(layers, boot=5, colleague=False):
+    """Hilti TE 50 rotary hammers: five side by side in the boot are forty kilos, and one may sit in front, belted in."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath='te50.glb')
     rows = []
@@ -450,7 +464,7 @@ def drills(layers):
     middle = (one[:, :3].min(0)+one[:, :3].max(0))/2
     scale = .50/np.ptp(one[:, 0])
     out = []
-    for k in range(5):
+    for k in range(boot):
         copy = one.copy()
         side = (k-2)*.185
         part = copy[:, :8].copy()
@@ -458,8 +472,18 @@ def drills(layers):
         place(part, middle, scale, np.array([side, 1.62+.02*(-1)**k, .80]), DRILL_POSE)
         copy[:, :6] = part[:, :6]
         out.append(copy.astype('f4'))
+    if colleague:
+        copy = one.copy()
+        part = copy[:, :8].copy()
+        place(part, middle, scale*1.25, np.array([-.41, -.25, .90]), SEAT_POSE)
+        copy[:, :6] = part[:, :6]
+        out.append(copy.astype('f4'))
+        near = copy[abs(copy[:, 1]-.0) < .5, :3]
+        out.append(ribbon((-.64, .34, 1.08), (-.20, .10, .58), (0, -1, .1), near, .046, (.20, .21, .23)))
+        out.append(ribbon((-.60, .10, .60), (-.20, .10, .58), (0, -1, .25), near, .046, (.20, .21, .23)))
     print('drills', len(one)//3, 'triangles each')
     return out
 
 
 DRILL_POSE = (0., 0., 1.57)
+SEAT_POSE = (-.14, 1.5, 0.)           # upright like a passenger, leaning back a little

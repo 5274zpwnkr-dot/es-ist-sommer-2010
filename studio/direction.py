@@ -18,6 +18,15 @@ yield2 = at('rival.yield')-.1
 pass2 = at('over')+1.15
 
 
+# From here on the winner is parked in a lay-by and the road stands still.
+park = show.parked(at) if hasattr(show, 'parked') else float('inf')
+
+
+def road(t):
+    """Metres of road the hero has covered, at second t."""
+    return min(t, park)*speed
+
+
 def smooth(x):
     x = min(max(x, 0.), 1.)
     return x*x*(3-2*x)
@@ -27,6 +36,8 @@ def track(t):
     """Lane offset and road position of the three cars, relative to the hero."""
     if hasattr(show, 'prologue') and t < at('year')-.15:       # the winner already fills the mirror
         return np.array([[0, 0, 0], [0, -900, 0], [0, show.prologue(at, t), 0]], float)
+    if t >= park:
+        return np.array([[0, -900, 0], [0, -900, 0], [20.05, 0, 0]], float)
     hero = 3.7*smooth((t-yield1)/1.35)
     rival = 3.7*smooth((t-yield2)/1.3)
     second = np.interp(t, [0, at('sudden')-1, at('flash'), at('mirror')+.6, at('rival.engine'), at('yield'), pass1-.25,

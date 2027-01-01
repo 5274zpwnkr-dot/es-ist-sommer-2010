@@ -770,6 +770,20 @@ def limit():
     np.save('limit-maps.npy', np.asarray(im)[::-1][None])
 
 
+def parking():
+    """The blue P of a lay-by, as a roadside prop."""
+    im = Image.new('RGBA', (1024, 1024), '#F4F5F2')
+    pen = ImageDraw.Draw(im)
+    pen.rounded_rectangle((28, 28, 996, 996), 60, fill='#0B4DA2')
+    font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 820)
+    pen.text((512, 500), 'P', font=font, fill='#F4F5F2', anchor='mm')
+    out = tube((0, -.05, 0), (0, -.05, 2.95), .04, (.5, .53, .56))
+    for a, b in ((-1, -1), (1, -1), (1, 1), (1, 1), (-1, 1), (-1, -1)):       # seen by whoever looks back down the road
+        out.append([a*-.42, 0, 2.55+b*.42, 0, 1, 0, 1, 1, 1, 18, 0, 0, 0, (a+1)/2, (b+1)/2, 0])
+    np.save('parking.npy', np.array(out, 'f4'))
+    np.save('parking-maps.npy', np.asarray(im)[::-1][None])
+
+
 def children(car, layers):
     """Two behind the rear doors on each side and one waving out of the back."""
     looks = [((94, 54, 28), (244, 196, 160), '#2F7FD0', 'fringe'), ((232, 178, 70), (250, 208, 176), '#E9508A', 'plaits'),
@@ -915,7 +929,7 @@ def texture(material):
 
 def export(garage_name):
     # 'traffic' is the same Golf without its signs, in whatever colour the film asks for.
-    name = 'golf' if garage_name == 'traffic' else garage_name
+    name = {'traffic': 'golf', 'termin': 'hilti', 'pause': 'hilti'}.get(garage_name, garage_name)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if bpy.ops.import_scene.gltf(filepath=files[name]) != {'FINISHED'}:
         raise ValueError('Cannot import '+name)
@@ -982,7 +996,7 @@ def export(garage_name):
             chunks.append(block)
     if name in ('oma', 'hilti'):
         import people
-        chunks += people.couple(layers) if name == 'oma' else people.salesman(layers)
+        chunks += people.couple(layers) if name == 'oma' else people.salesman(layers, garage_name)
     car = np.concatenate(chunks)
     if name == 'carreragt':
         car = wheels(car)
@@ -1059,7 +1073,7 @@ def export(garage_name):
         car = patrol(car, layers)
     if name == 'hilti':
         car = livery(car, layers)
-    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'hilti', 'm3', 'lamborghini', 'f430', 'carreragt', 'turbo', 'slr'):
+    if name in ('audi', 'porsche', 'golf', 'holiday', 'undercover', 'oma', 'hilti', 'm3', 'lamborghini', 'f430', 'carreragt', 'turbo', 'slr', 'veyron'):
         for old, new in ((8, 14), (3, 15), (6, 16), (9, 17)):
             car[car[:, 9] == old, 9] = new
     if name == 'holiday':
@@ -1075,4 +1089,4 @@ def export(garage_name):
 
 if __name__ == '__main__':
     for name in sys.argv[1:] or files:
-        limit() if name == 'limit' else export(name)
+        {'limit': limit, 'parking': parking}.get(name, lambda: export(name))()
