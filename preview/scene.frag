@@ -3,7 +3,7 @@ uniform vec3 eye, paint;
 uniform vec3 cars[16];
 uniform sampler2D grain;
 uniform sampler2DArray maps;
-uniform float travel, clock, detail, alarm, rest;
+uniform float travel, clock, detail, alarm, rest, alps;
 uniform int silhouette;
 in vec3 P,N,C,UV;
 flat in float K;
@@ -16,6 +16,17 @@ vec3 sky(vec3 d){
     vec3 blue=mix(haze,vec3(.18,.51,.93),1.-exp(-3.9*z));
     vec2 uv=d.xy/(z+.05)*.028;
     float cloud=noise2(uv*.2)*.6+noise2(uv*.6)*.27+noise2(uv*1.7)*.13;
+    if(alps>0.){                                // a snowy range ahead and behind
+        float a=atan(d.x,abs(d.y));
+        float ridge=.02+alps*(.055+.50*(noise2(vec2(a*.013+.31,.37))-.36)+.16*(noise2(vec2(a*.05,.71))-.5)+.035*(noise2(vec2(a*.17,.13))-.5));
+        float e=ridge-d.z;
+        if(e>0.){
+            float rock=noise2(vec2(a*.11+d.z*.09,d.z*.21)), shade=noise2(vec2(a*.16-d.z*.14,.53));
+            float snow=smoothstep(.10,.16,d.z+.10*(rock-.5));
+            vec3 stone=mix(vec3(.36,.45,.56),vec3(.50,.58,.68),shade);
+            blue=mix(mix(stone,vec3(.93,.96,1.)*(.80+.28*shade),snow),haze,.38*exp(-d.z*9.));
+        }
+    }
     return blue+vec3(.26,.22,.16)*pow(max(dot(d,sun),0.),15.)
           +smoothstep(.59,.86,cloud)*.22*smoothstep(.03,.24,z);
 }

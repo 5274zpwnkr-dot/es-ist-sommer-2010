@@ -6,7 +6,7 @@ uniform float spin;
 uniform float yaw;
 uniform float clock;
 uniform float blink, chew;
-uniform vec3 oma, opa;                  // nod, tilt and turn of the two heads
+uniform vec3 oma, opa, son, daughter;   // nod, tilt and turn of the heads
 in vec3 pos;
 in vec3 norm;
 in vec3 rgb;
@@ -19,7 +19,7 @@ flat out float K;
 void main(){
     UV=uv; P=pos; N=norm; C=rgb; K=kind;
     if (kind>25.5) {
-        vec3 a=kind<26.5?oma:opa;
+        vec3 a=kind<26.5?oma:kind<27.5?opa:kind<28.5?son:daughter;
         mat3 nod=mat3(1.,0.,0., 0.,cos(a.x),sin(a.x), 0.,-sin(a.x),cos(a.x));
         mat3 tilt=mat3(cos(a.y),0.,-sin(a.y), 0.,1.,0., sin(a.y),0.,cos(a.y));
         mat3 turn=mat3(cos(a.z),sin(a.z),0., -sin(a.z),cos(a.z),0., 0.,0.,1.);

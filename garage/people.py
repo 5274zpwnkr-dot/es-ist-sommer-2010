@@ -487,3 +487,163 @@ def drills(layers, boot=5, colleague=False):
 
 DRILL_POSE = (0., 0., 1.57)
 SEAT_POSE = (-.14, 1.5, 0.)           # upright like a passenger, leaning back a little
+
+
+def seat_one(layers, out, name, figure, head, spot, size, shirt=None, hands=None, turn=0., lean=0., big=1., kind=None, skin=(1, 1, 1), fix=0., round_=1.):
+    """One member of Papa Karl's family. Spot is the base of the neck, in car coordinates; hands are two wrist-to-finger poses."""
+    body, cloth = load(figure, .6)
+    woman = figure == 'womanbody.glb'
+    body = cut(body, lambda m: (m[:, 2] < (.635 if woman else .64)) & (m[:, 2] > -.30))
+    if not woman:
+        tri = body.reshape(-1, 3, 8)
+        u, v = np.clip((tri[:, :, 6:8].mean(1)*1024).astype(int), 0, 1023).T
+        tone = cloth[v, u, :3].astype(int)
+        beard = (tri[:, :, 2].mean(1) > .48) & (tone.min(1) > 125) & (np.ptp(tone, axis=1) < 60)
+        body = tri[~beard].reshape(-1, 8)
+    if shirt:
+        def dye(at, old):                            # cloth takes the new colour, hands and neck do not
+            bare = (abs(at[:, 0]) > (.74 if woman else .60)) & (woman | (at[:, 2] < .1)) | (at[:, 2] > (.565 if woman else .555)) & (abs(at[:, 0]) < .1)
+            light = (old.mean(1)/max(30., np.median(old.mean(1)))).clip(.35, 1.45)
+            return np.where(bare[:, None], old*np.array(skin), np.array(shirt)*light[:, None]**.7)
+        cloth = bake(body, cloth, np.ones(len(body)//3, bool), dye)
+    base = np.array([0, 0, .58 if woman else .56])
+    spot = np.array(spot, float)
+
+    def back(p):
+        return (np.array(p, float)-spot)/size+base
+    for side in (-1, 1):
+        if woman:
+            old = [np.array([side*x, .02, z]) for x, z in ((.19, .52), (.50, .50), (.755, .475), (.95, .48))]
+        else:
+            old = [np.array([side*x, .02, z]) for x, z in ((.20, .50), (.44, .24), (.62, .05), (.76, -.10))]
+        goal = (hands or {}).get(side)
+        if goal is None:                             # hands in the lap
+            new = [old[0], np.array([side*.29, -.04, .17]), np.array([side*.13, -.27, .06]), np.array([side*.01, -.33, .05])]
+            ups = [np.array([0, -1., .2])]*3
+        else:
+            if len(goal) > 3:                        # closed around the rim: elbow, wrist, knuckles, two finger joints
+                old = [np.array([side*x, .02, z]) for x, z in ((.20, .50), (.44, .24), (.62, .05), (.68, -.014), (.72, -.057), (.76, -.10))]
+            new = [old[0], *map(back, goal)]
+            ups = [np.array([0, -.3, 1.])]*2+[np.array([0, -.34, .94])]*(len(new)-3)
+        bend(body, old, new, np.array([0, 0, 1.]) if woman else np.array([0, -1., 0]), ups, .16 if woman else .15)
+    place(body, base, size, spot, (0, lean, 0))
+    layers[name+' body'] = cloth
+    out.append(block(body, len(layers)-1))
+    skull, face = load(head[0], 1, head[1])
+    if head[0] == 'bald.glb':                        # drawn in centimetres; same size and chin height as the others
+        skull[:, :3] = (skull[:, :3]-[269.65, 4.6, 156.5])*.0305-[0, 0, .18]
+        for side, lift in ((-1, .020), (1, .034)):   # half a smile, more on the left
+            pull = np.exp(-((skull[:, 0]-side*.078)**2+(skull[:, 2]+.082)**2)/.034**2)*(skull[:, 1] < 0)
+            skull[:, 2] += lift*pull
+            skull[:, 0] += side*.35*lift*pull
+    top = skull[skull[:, 2] > 0]
+    skull[:, :2] -= (top[:, :2].min(0)+top[:, :2].max(0))/2
+    if round_ < 1:                                   # a child's face is shorter below the eyes
+        skull[:, 2] = np.where(skull[:, 2] < .08, .08+(skull[:, 2]-.08)*round_, skull[:, 2])
+        skull[:, 2] -= (.08+(-.36-.08)*round_)+.36
+        body[:, 2] = np.minimum(body[:, 2], spot[2]+.03*size)
+    place(skull, np.array([0, 0, -.36]), .43*big, spot+[0, -.02, .035], (.04, lean, turn+fix))
+    tri = skull.reshape(-1, 3, 8)                    # the sculpted bust must not show through the shoulders
+    middle = tri[:, :, :3].mean(1)-spot
+    skull = tri[~((middle[:, 2] < .075*big) & (np.hypot(middle[:, 0], middle[:, 1]-.01) > .075*big))].reshape(-1, 8)
+    layers[name+' head'] = face
+    out.append(block(skull, len(layers)-1, *((kind, spot+[0, 0, .03]) if kind else ())))
+    return body
+
+
+KARL, TURN = ('bald.glb', None), 0.
+
+
+def chain(body, spot):
+    """A gold chain, lying on his chest."""
+    spot, links = np.array(spot), []
+    front = body[(abs(body[:, 0]-spot[0]) < .12) & (body[:, 1] < spot[1]), :3]
+    for k in range(25):
+        a = np.pi*k/24
+        p = spot+[-.085*np.cos(a), 0, .055-.125*np.sin(a)**.8]
+        near = front[np.hypot(front[:, 0]-p[0], front[:, 2]-p[2]) < .018]
+        p[1] = (near[:, 1].min() if len(near) else spot[1]-.06)-.006
+        links.append(p)
+    path = np.array(links)
+    path[1:-1, 1] = np.minimum(path[1:-1, 1], (path[:-2, 1]+path[2:, 1])/2)
+    rows = []
+    for a, b in zip(path, path[1:]):                 # a round cord of six sides
+        run = (b-a)/np.linalg.norm(b-a)
+        u = np.cross(run, [0, 1., 0])
+        u /= np.linalg.norm(u)
+        v = np.cross(run, u)
+        for i in range(6):
+            n, m = (np.cos(q)*u+np.sin(q)*v for q in (i*np.pi/3, (i+1)*np.pi/3))
+            for base, side in ((a, n), (b, n), (b, m), (b, m), (a, m), (a, n)):
+                rows.append([*(base+side*.0042), *side, .95, .70, .22, 16, 0, 0, 0, 0, 0, -1])
+    return np.array(rows, 'f4')
+
+
+def family(layers, wheel, radio=None, others=None):
+    """Papa Karl at the wheel, Mama beside him, two children behind, and Oma's place, where only her cake is belted in.
+
+    With a radio, only Papa Karl is seated again, one hand on the volume; the others stay as they are.
+    """
+    out, dark = [], (.10, .10, .11)
+    centre, near = np.array(wheel), np.array([0, .92, .39])
+
+    def grip(side):
+        rim = centre+[side*.165, 0, 0]
+        at = lambda out_, up: rim+[side*out_, 0, 0]+near*up  # noqa: E731
+        return [centre+[side*.215, .30, -.11], at(.034, .066), at(.030, -.012), at(.004, -.036), at(-.030, -.014)]
+    hands = {-1: grip(-1), 1: grip(1)}
+    if radio is not None:                            # index finger on the volume knob
+        r = np.array(radio, float)
+        hands[-1] = [centre+[-.24, .46, -.20], r+[.075, .150, .055], r+[.0, .012, .0]]
+    x = centre[0]
+    karl = seat_one(layers, out, 'karl', 'manbody.glb', KARL, (x, .13, .90), .84, (232, 230, 224), hands, kind=26, skin=(.95, 1.12, 1.3), turn=TURN)
+    out.append(chain(karl, (x, .13, .90)))
+    if others:
+        return out+others[len(out):]
+    mama = seat_one(layers, out, 'mama', 'womanbody.glb', ('women.glb', 'Material_0.005'), (-.42, .15, .87), .80, (196, 62, 70), kind=27)
+    out.append(ribbon((x+.24, .30, 1.08), (x-.20, .14, .50), (0, -1, .1), trunk(karl, x, -.10), .046, dark))
+    out.append(ribbon((-.66, .30, 1.06), (-.22, .14, .50), (0, -1, .1), trunk(mama, -.42, -.10), .046, dark))
+    for name, figure, head, side, shirt, kind in (('son', 'manbody.glb', ('heads.glb', 'Material_0.002'), 1, (52, 112, 196), 28),
+                                                  ('daughter', 'womanbody.glb', ('women.glb', 'Material_0.009'), -1, (238, 150, 60), 29)):
+        spot = (side*.43, .98, .86)
+        body = seat_one(layers, out, name, figure, head, spot, .62, shirt, kind=kind, big=.90, round_=.76 if name == 'son' else 1.)
+        out.append(ribbon((side*.62, 1.14, 1.04), (side*.28, 1.0, .58), (0, -1, .1), trunk(body, side*.43, .75), .040, dark))
+    cake = dessert(layers)
+    for piece in cake:
+        piece[:, 1] += .16
+        piece[:, 2] += .05
+    return out+cake
+
+
+def grandma(layers):
+    """Oma, standing at the rest area with an ice cream and her handbag."""
+    out = []
+    body, cloth = load('womanbody.glb', .6)
+    print('standing', body[:, :3].min(0).round(2), body[:, :3].max(0).round(2))
+    body = cut(body, lambda m: m[:, 2] < .635)
+    size = .82
+    foot = body[:, 2].min()
+    spot = np.array([0, 0, (.58-foot)*size])
+    for side in (-1, 1):
+        old = [np.array([side*x, .02, z]) for x, z in ((.19, .52), (.50, .50), (.755, .475), (.85, .477), (.95, .48))]
+        if side > 0:
+            new = [old[0], np.array([.30, -.02, .25]), np.array([.20, -.27, .35]), np.array([.165, -.33, .395]), np.array([.10, -.36, .40])]
+        else:
+            new = [old[0], np.array([-.28, .03, .24]), np.array([-.31, -.02, .0]), np.array([-.31, -.04, -.09]), np.array([-.30, -.05, -.18])]
+        bend(body, old, new, np.array([0, 0, 1.]), [np.array([side*.6, -.5, .6])]*4, .16)
+    place(body, np.array([0, 0, .58]), size, spot)
+    layers['oma body'] = match_skin(body, cloth, lambda m: m[:, 2] > 0, (1, 1, 1))
+    out.append(block(body, len(layers)-1))
+    head, face = load('grannies.glb', 1, 'Material_0')
+    head[:, 0] += 1.6
+    place(head, np.array([0, 0, -.36]), .44, spot+[0, .01, -.01], (.06, 0, 0))
+    layers['oma head'] = face
+    out.append(block(head, len(layers)-1, 28, spot))
+    layers['oma head, eyes shut'] = shut_eyes(head, face.copy(), (), (0, 0)) if False else face
+    cone, picture = load('ice.glb')
+    low, high = cone[:, :3].min(0), cone[:, :3].max(0)
+    hand = spot+(np.array([.125, -.385, .40])-[0, 0, .58])*size
+    place(cone, np.array([*(low+high)[:2]/2, low[2]+.30*(high-low)[2]]), .24/(high-low)[2], hand, (.12, .06, 0))
+    layers['ice'] = picture
+    out.append(block(cone, len(layers)-1))
+    return out

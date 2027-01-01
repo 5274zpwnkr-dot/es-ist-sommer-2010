@@ -97,24 +97,6 @@ def picture(t, vp, eye, focus, section):
     return s.finish()
 
 
-def flare(frame, vp, point, power, color=(205, 226, 255), grow=1.):
-    x, y, q = s.project(vp, point)
-    if q < 1 or not (0 <= x < s.w and 0 <= y < s.h) or power <= 0:
-        return
-    size = max(1.7*s.scale, 33*s.scale/q)*grow
-    reach = int(size*12)
-    l, u, r, b = max(0, int(x)-reach), max(0, int(y)-reach), min(s.w, int(x)+reach), min(s.h, int(y)+reach)
-    dy, dx = np.ogrid[u:b, l:r]
-    a, c = (dx-x)/size, (dy-y)/size
-    glow = 1.45*np.exp(-(.44*a*a+c*c))+.53*np.exp(-.052*(a*a+c*c))+.29*np.exp(-.019*a*a-7*c*c)
-    if grow > 1:                         # an orange lamp must stay orange on yellow paint
-        glow = 1.1*np.exp(-.5*(a*a+c*c))+.22*np.exp(-.05*(a*a+c*c))
-        cover = (.45*power*glow).clip(0, 1)[:, :, None]
-        frame[u:b, l:r] += cover*(np.array(color)+[0, 95, 90]*(cover > .985)-frame[u:b, l:r])
-        return
-    frame[u:b, l:r] += (power*glow)[:, :, None]*np.array(color)
-
-
 def flash(t, begin, end):
     """Lichthupe: two quick pulls of the stalk, again and again."""
     if not begin <= t < end:
@@ -135,17 +117,17 @@ def headlights(frame, t, eye, vp, focus):
             (dx, dy, z), (x, y, _) = show.indicators[car-1], cars[car]
             ahead = eye[1]-y-dy
             if ahead > .14 and abs(eye[0]-x) < ahead*1.4 and (car == 2 or t < at('rival.model')+.4 or t > at('but')):
-                flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 105, 0), 2.7)
+                s.flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, begin, end), (255, 105, 0), 2.7)
     if t >= park:                        # he never cancels his indicator
         (dx, dy, z), (x, y, _) = show.indicators[1], cars[2]
-        flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, park, 1e9), (255, 105, 0), 2.7)
+        s.flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, park, 1e9), (255, 105, 0), 2.7)
         return
     power = [0., flash(t, at('sudden')-.55, at('rival')-.3) if not hasattr(show, 'indicators') else .3*(t < at('rival')-.3), 0.]
     if hasattr(show, 'prologue') and t < at('year')-.15:
         (dx, dy, z), (x, y, _) = show.indicators[1], cars[2]
         ahead = eye[1]-y-dy
         if ahead > .14 and abs(eye[0]-x) < ahead*1.4:
-            flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, .25, at('year')), (255, 105, 0), 2.7)
+            s.flare(frame, vp, (x-dx, y+dy+.05, z), blinker(t, .25, at('year')), (255, 105, 0), 2.7)
         power[2] = .42
     if t >= pass1+.6:
         power[2] = .42+(0. if hasattr(show, 'indicators') else flash(t, at('must')-.25, at('over')+.5))
@@ -154,7 +136,7 @@ def headlights(frame, t, eye, vp, focus):
         # Only from in front, and not through another car's bodywork.
         if ahead > .14 and abs(eye[0]-x) < ahead*1.2:
             for side in (-1, 1):
-                flare(frame, vp, (x+side*dx, y+dy+.05, z), p)
+                s.flare(frame, vp, (x+side*dx, y+dy+.05, z), p)
 
 
 def frame(t, quick=False):
@@ -169,7 +151,7 @@ def frame(t, quick=False):
     if hasattr(show, 'alarm') and t >= show.alarm(at) and (t*2.6) % 1 > .5:
         _, cars = positions(t, focus)
         x, y, _ = cars[2]
-        flare(pixels, vp, (x+show.beacon[0], y+show.beacon[1], show.beacon[2]), 1.5, (60, 120, 255))
+        s.flare(pixels, vp, (x+show.beacon[0], y+show.beacon[1], show.beacon[2]), 1.5, (60, 120, 255))
     image = Image.fromarray(pixels.clip(0, 255).astype('u1'))
     overlay(image, t)
     return image

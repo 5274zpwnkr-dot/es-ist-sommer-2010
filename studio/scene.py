@@ -131,3 +131,21 @@ def lens(eye, target, angle):
     view[:3, 3] = -view[:3, :3] @ eye
     focal = 1/np.tan(np.deg2rad(angle)*.5)
     return np.array([[focal*h/w, 0, 0, 0], [0, focal, 0, 0], [0, 0, -1.00008, -.2], [0, 0, -1, 0]]) @ view
+
+
+def flare(frame, vp, point, power, color=(205, 226, 255), grow=1.):
+    x, y, q = project(vp, point)
+    if q < 1 or not (0 <= x < w and 0 <= y < h) or power <= 0:
+        return
+    size = max(1.7*scale, 33*scale/q)*grow
+    reach = int(size*12)
+    l, u, r, b = max(0, int(x)-reach), max(0, int(y)-reach), min(w, int(x)+reach), min(h, int(y)+reach)
+    dy, dx = np.ogrid[u:b, l:r]
+    a, c = (dx-x)/size, (dy-y)/size
+    glow = 1.45*np.exp(-(.44*a*a+c*c))+.53*np.exp(-.052*(a*a+c*c))+.29*np.exp(-.019*a*a-7*c*c)
+    if grow > 1:                         # an orange lamp must stay orange on yellow paint
+        glow = 1.1*np.exp(-.5*(a*a+c*c))+.22*np.exp(-.05*(a*a+c*c))
+        cover = (.45*power*glow).clip(0, 1)[:, :, None]
+        frame[u:b, l:r] += cover*(np.array(color)+[0, 95, 90]*(cover > .985)-frame[u:b, l:r])
+        return
+    frame[u:b, l:r] += (power*glow)[:, :, None]*np.array(color)
