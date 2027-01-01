@@ -192,8 +192,8 @@ def ribbon(a, b, up, over, wide, color, kind=24):
     return np.array(out, 'f4')
 
 
-def dessert(layers):
-    """Tarte de Omi on the back seat, belted in like a passenger."""
+def pie():
+    """Tarte de Omi on a plain plate: shape, middle of the plate, middle of the tart, picture."""
     data, picture = load('cake.glb')
     plate, tart = np.array([.222, .132, data[:, 2].min()]), np.array([.247, .079])
     tri = data.reshape(-1, 3, 8)
@@ -208,7 +208,12 @@ def dessert(layers):
         blank = blank*(1-smooth(rim, .625, .64))[:, None]
         return old+blank*(np.array([226, 224, 218])*(.80+.2*smooth(crust, .48, .56))[:, None]-old)
     picture = bake(tri.reshape(-1, 8), picture, np.hypot(*(middle[:, :2]-plate[:2]).T) < .66, white)
-    data = tri.reshape(-1, 8).copy()
+    return tri.reshape(-1, 8).copy(), plate, tart, picture
+
+
+def dessert(layers):
+    """The tart on the back seat, belted in like a passenger."""
+    data, plate, _, picture = pie()
     place(data, plate, .235, np.array([0, .72, .556]), (-.2, 0, .5))
     layers['cake'] = picture
     grey, metal, red = (.44, .45, .47), (.62, .64, .66), (.75, .05, .04)
@@ -489,22 +494,28 @@ DRILL_POSE = (0., 0., 1.57)
 SEAT_POSE = (-.14, 1.5, 0.)           # upright like a passenger, leaning back a little
 
 
-def seat_one(layers, out, name, figure, head, spot, size, shirt=None, hands=None, turn=0., lean=0., big=1., kind=None, skin=(1, 1, 1), fix=0., round_=1.):
-    """One member of Papa Karl's family. Spot is the base of the neck, in car coordinates; hands are two wrist-to-finger poses."""
+def seat_one(layers, out, name, figure, head, spot, size, shirt=None, hands=None, turn=0., lean=0., big=1., kind=None, skin=(1, 1, 1), fix=0., round_=1., trousers=None, collar=.075, sink=0.):
+    """One member of Papa Karl's family. Spot is the base of the neck, in car coordinates; hands are two wrist-to-finger poses.
+    With a colour for the trousers, the figure is standing and keeps its legs."""
     body, cloth = load(figure, .6)
     woman = figure == 'womanbody.glb'
-    body = cut(body, lambda m: (m[:, 2] < (.635 if woman else .64)) & (m[:, 2] > -.30))
+    body = cut(body, lambda m: (m[:, 2] < (.635 if woman else .64)) & (m[:, 2] > (-9 if trousers else -.30)))
     if not woman:
         tri = body.reshape(-1, 3, 8)
         u, v = np.clip((tri[:, :, 6:8].mean(1)*1024).astype(int), 0, 1023).T
         tone = cloth[v, u, :3].astype(int)
         beard = (tri[:, :, 2].mean(1) > .48) & (tone.min(1) > 125) & (np.ptp(tone, axis=1) < 60)
         body = tri[~beard].reshape(-1, 8)
+    foot = body[:, 2].min()
     if shirt:
         def dye(at, old):                            # cloth takes the new colour, hands and neck do not
             bare = (abs(at[:, 0]) > (.74 if woman else .60)) & (woman | (at[:, 2] < .1)) | (at[:, 2] > (.565 if woman else .555)) & (abs(at[:, 0]) < .1)
+            if trousers or figure == 'manbody.glb' and name != 'son':      # the inside of the collar is cloth too
+                bare &= (at[:, 2] < .1) | (old[:, 0]-old[:, 2] > 48)
             light = (old.mean(1)/max(30., np.median(old.mean(1)))).clip(.35, 1.45)
-            return np.where(bare[:, None], old*np.array(skin), np.array(shirt)*light[:, None]**.7)
+            tone = np.where(at[:, 2:] < -.13, trousers, shirt) if trousers else np.array(shirt)
+            fresh = np.where(bare[:, None], old*np.array(skin), tone*light[:, None]**.7)
+            return np.where(at[:, 2:] < foot+.12, old, fresh) if trousers else fresh
         cloth = bake(body, cloth, np.ones(len(body)//3, bool), dye)
     base = np.array([0, 0, .58 if woman else .56])
     spot = np.array(spot, float)
@@ -542,10 +553,10 @@ def seat_one(layers, out, name, figure, head, spot, size, shirt=None, hands=None
         skull[:, 2] = np.where(skull[:, 2] < .08, .08+(skull[:, 2]-.08)*round_, skull[:, 2])
         skull[:, 2] -= (.08+(-.36-.08)*round_)+.36
         body[:, 2] = np.minimum(body[:, 2], spot[2]+.03*size)
-    place(skull, np.array([0, 0, -.36]), .43*big, spot+[0, -.02, .035], (.04, lean, turn+fix))
+    place(skull, np.array([0, 0, -.36]), .43*big, spot+[0, -.02, .035-sink], (.04, lean, turn+fix))
     tri = skull.reshape(-1, 3, 8)                    # the sculpted bust must not show through the shoulders
     middle = tri[:, :, :3].mean(1)-spot
-    skull = tri[~((middle[:, 2] < .075*big) & (np.hypot(middle[:, 0], middle[:, 1]-.01) > .075*big))].reshape(-1, 8)
+    skull = tri[~((middle[:, 2] < .075*big) & (np.hypot(middle[:, 0], middle[:, 1]-.01) > collar*big))].reshape(-1, 8)
     layers[name+' head'] = face
     out.append(block(skull, len(layers)-1, *((kind, spot+[0, 0, .03]) if kind else ())))
     return body
@@ -603,16 +614,21 @@ def family(layers, wheel, radio=None, others=None):
     mama = seat_one(layers, out, 'mama', 'womanbody.glb', ('women.glb', 'Material_0.005'), (-.42, .15, .87), .80, (196, 62, 70), kind=27)
     out.append(ribbon((x+.24, .30, 1.08), (x-.20, .14, .50), (0, -1, .1), trunk(karl, x, -.10), .046, dark))
     out.append(ribbon((-.66, .30, 1.06), (-.22, .14, .50), (0, -1, .1), trunk(mama, -.42, -.10), .046, dark))
-    for name, figure, head, side, shirt, kind in (('son', 'manbody.glb', ('heads.glb', 'Material_0.002'), 1, (52, 112, 196), 28),
-                                                  ('daughter', 'womanbody.glb', ('women.glb', 'Material_0.009'), -1, (238, 150, 60), 29)):
-        spot = (side*.43, .98, .86)
-        body = seat_one(layers, out, name, figure, head, spot, .62, shirt, kind=kind, big=.90, round_=.76 if name == 'son' else 1.)
-        out.append(ribbon((side*.62, 1.14, 1.04), (side*.28, 1.0, .58), (0, -1, .1), trunk(body, side*.43, .75), .040, dark))
+    children(layers, out)
     cake = dessert(layers)
     for piece in cake:
         piece[:, 1] += .16
         piece[:, 2] += .05
     return out+cake
+
+
+def children(layers, out):
+    dark = (.10, .10, .11)
+    for name, figure, head, side, shirt, kind in (('son', 'manbody.glb', ('heads.glb', 'Material_0.002'), 1, (52, 112, 196), 28),
+                                                  ('daughter', 'womanbody.glb', ('women.glb', 'Material_0.009'), -1, (238, 150, 60), 29)):
+        spot = (side*.43, .98, .86)
+        body = seat_one(layers, out, name, figure, head, spot, .62, shirt, kind=kind, big=.90, round_=.76 if name == 'son' else 1.)
+        out.append(ribbon((side*.62, 1.14, 1.04), (side*.28, 1.0, .58), (0, -1, .1), trunk(body, side*.43, .75), .040, dark))
 
 
 def grandma(layers):

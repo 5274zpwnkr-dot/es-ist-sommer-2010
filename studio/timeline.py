@@ -23,9 +23,14 @@ pauses = {key: pauses.get(key, .78) for part in show.script for key, _ in part}
 
 @lru_cache(None)
 def load(name, tempo):
-    raw = sp.check_output(['ffmpeg', '-v', 'error', '-i', name+'.wav', '-af', f'atempo={tempo}',
+    deep = getattr(show, 'pitch', {}).get(int(name[4]), 1.)      # a bigger man, at the same pace
+    change = f'aresample={rate},asetrate={round(rate*deep)},aresample={rate},atempo={tempo/deep}' if deep != 1 else f'atempo={tempo}'
+    raw = sp.check_output(['ffmpeg', '-v', 'error', '-i', name+'.wav', '-af', change,
                            '-ar', str(rate), '-ac', '1', '-f', 'f32le', '-'])
-    return np.frombuffer(raw, 'f4')
+    x = np.frombuffer(raw, 'f4')
+    if hasattr(show, 'voices'):                      # every speaker equally loud
+        x = x*.17/np.sqrt(np.mean(x[abs(x) > .02]**2))
+    return x
 
 
 def quiet(x, a, b):

@@ -80,7 +80,7 @@ def radio_unit(layers):
     bold = lambda size: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', size)  # noqa: E731
     pen.rectangle((16, 30, 1008, 994), outline=(64, 67, 74), width=10)
     pen.rectangle((262, 110, 800, 470), fill=(52, 20, 4))
-    pen.text((531, 290), 'VOL  2', font=bold(150), fill=(255, 150, 40), anchor='mm')
+    pen.text((531, 290), VOLUME, font=bold(150), fill=(255, 150, 40), anchor='mm')
     pen.rectangle((262, 560, 800, 720), fill=(6, 6, 7), outline=(70, 73, 80), width=8)
     for k in range(6):
         pen.rectangle((262+k*92, 800, 262+k*92+76, 920), fill=(58, 61, 68))
@@ -167,6 +167,7 @@ def coach(layers):
 
 
 WHEEL = (.415, -.435, .885)
+VOLUME = 'VOL  2'
 RADIO = (.065, -.205, .715)
 
 

@@ -40,7 +40,7 @@ void main(){
         frag=vec4(sky(d),1);return;
     }
     bool bay=rest>0.&&P.x>14.6&&P.x<26.5;      // a lay-by behind the crash barrier
-    if(rest>0.&&(K==12.&&P.x>13.4||K==13.&&P.x>6.)&&P.x<33.&&abs(P.y)<75.) discard;
+    if(rest>0.&&(K==12.&&P.x>13.4||K==13.&&P.x>6.)&&P.x<(rest>1.5?46.:33.)&&abs(P.y)<75.) discard;
     if(K==11.) {
         float x=abs(P.x+4.0)-4.0;
         float y=P.y+travel;
@@ -59,7 +59,8 @@ void main(){
             float dash=abs(mod(y,18.)-9.);
             float fade=clamp(fwidth(y),.09,2.);
             line=max(line,max(stripe(x-1.85,.09,aa),stripe(x-5.55,.09,aa))*stripe(dash,3.,fade));
-            if(bay) line=max(stripe(P.x-18.7,.07,aa),stripe(mod(P.y+3.1,6.2)-3.1,.07,clamp(fwidth(y),.02,.5))*step(18.7,P.x)*step(P.x,21.4));
+            if(bay&&rest>1.5) line=0.;              // the forecourt of a filling station
+            else if(bay) line=max(stripe(P.x-18.7,.07,aa),stripe(mod(P.y+3.1,6.2)-3.1,.07,clamp(fwidth(y),.02,.5))*step(18.7,P.x)*step(P.x,21.4));
             float track=abs(abs(mod(x+1.85,3.7)-1.85)-.77);
             float asphalt=.29+.12*rough+.065*patch-.028*exp(-track*track*6.);
             asphalt+=.16*pow(1.-abs(d.z),8.);
