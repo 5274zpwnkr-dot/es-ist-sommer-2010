@@ -51,8 +51,10 @@ for (i, _), span in zip(flat, spans):
     words[i][2] = round(span[-1].end*step, 3)
     words[i][3] = round(sum(s.score*len(s) for s in span)/sum(map(len, span)), 3)
 
+# The 16 kHz samples themselves, so that no audio file library has to agree with another.
+assert bundle.sample_rate == 16000
 segments, _ = WhisperModel('small', device='cpu', compute_type='int8').transcribe(
-    name + '.wav', language='de', beam_size=5)
+    sound[0].numpy(), language='de', beam_size=5)
 heard = ' '.join(s.text.strip() for s in segments)
 json.dump({'length': len(wav[0])/rate, 'heard': heard, 'words': words},
           open(name + '.json', 'w'), ensure_ascii=False, indent=1)
