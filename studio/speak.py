@@ -18,11 +18,16 @@ reference = ('Sommer zweitausendvierzehn. Du bist in Deutschland auf der Autobah
              'Du fährst einen Golf sieben, G T I. Zwei Liter, Turbo, zweihundertzwanzig P S.')
 torch.set_num_threads(4)
 torch.manual_seed(show.seed + 10*take + part)
-sp.run(['ffmpeg', '-v', 'error', '-y', '-i', 'B.m4a', '-ar', '24000', '-ac', '1', 'B.wav'], check=True)
-model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', device_map='cpu',
-                                      dtype=torch.bfloat16, attn_implementation='eager')
-wav, rate = model.generate_voice_clone(text=spoken(part), language='German', ref_audio='B.wav',
-                                       ref_text=reference, max_new_tokens=300)
+character = getattr(show, 'voices', {}).get(part)
+how = dict(device_map='cpu', dtype=torch.bfloat16, attn_implementation='eager')
+if character:                                    # a voice made up from its description
+    model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign', **how)
+    wav, rate = model.generate_voice_design(text=spoken(part), language='German', instruct=character, max_new_tokens=300)
+else:
+    sp.run(['ffmpeg', '-v', 'error', '-y', '-i', 'B.m4a', '-ar', '24000', '-ac', '1', 'B.wav'], check=True)
+    model = Qwen3TTSModel.from_pretrained('Qwen/Qwen3-TTS-12Hz-1.7B-Base', **how)
+    wav, rate = model.generate_voice_clone(text=spoken(part), language='German', ref_audio='B.wav',
+                                           ref_text=reference, max_new_tokens=300)
 sf.write(name + '.wav', wav[0], rate)
 del model
 

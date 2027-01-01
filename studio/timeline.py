@@ -38,7 +38,14 @@ def quiet(x, a, b):
 
 
 def recorded():
-    """Each line as (key, words, take, marks) at the recorded speed."""
+    """Each line as (key, words, take, marks) at the recorded speed, in the order of the film."""
+    lines = list(as_read())
+    if hasattr(show, 'order'):
+        lines.sort(key=lambda row: show.order.index(row[0]))
+    return lines
+
+
+def as_read():
     for part, (lines, take) in enumerate(zip(show.script, show.takes)):
         name = f'part{part}-take{take}'
         marks = json.loads(Path(name+'.json').read_text())['words']
