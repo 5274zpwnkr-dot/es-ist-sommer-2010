@@ -20,9 +20,15 @@ const gone = 'cp.visible=false;rig.visible=false';     // the block stands where
 
 // v1 is driven by its own little functions.
 const first = {
-  0: [1.95, `const a=-.9+q*1.1,r=7.4-q*.9;$('hud').style.display='none';fr([me.x+Math.sin(me.h+a)*r,me.y+2.5-q*.5,me.z+Math.cos(me.h+a)*r],[me.x,me.y+.35,me.z])`, 3],
+  0: [1.95, `const a=-.85+q*.5,r=7.3-q*1.1,x=me.x+fx*.8,z=me.z+fz*.8;$('hud').style.display='none';fr([x+Math.sin(me.h+a)*r,me.y+2.3-q*.4,z+Math.cos(me.h+a)*r],[x,me.y+.1,z])`, 3],
   1: [1.05, `$('hud').style.display='';hud();fr([me.x-fx*.1,me.y+1.25,me.z-fz*.1],[me.x+fx*30,P[(me.i+6)%M].y+1.3,me.z+fz*30])`, 3],
-  2: [3.55, `$('hud').style.display='none';sc.fog=null;cam.far=9000;cam.up.set(Math.sin(q*.5),0,-Math.cos(q*.5));cam.updateProjectionMatrix();fr([0,2450-q*q*(3-2*q)*650,0],[0,0,0])`, 3],
+  // From above, and on the last word (EGG of the way through) it becomes what it looks like.
+  2: [3.55, `$('hud').style.display='none';sc.fog=null;cam.near=20;cam.far=9000;cam.up.set(Math.sin(q*.5),0,-Math.cos(q*.5));cam.updateProjectionMatrix();
+    if(!window.egg){rib(24,2,[.13,.13,.15]);const T=THREE,s=new T.Shape(P.map(p=>new T.Vector2(p.x,-p.z))),g=new T.Mesh(new T.ShapeGeometry(s),new T.MeshBasicMaterial({color:0xfffdf4,transparent:true}));
+     g.rotation.x=-Math.PI/2;g.position.y=40;const y=new T.Mesh(new T.SphereGeometry(250,64,32),new T.MeshLambertMaterial({color:0xff9a00,emissive:0x3a1800})),l=new T.Mesh(new T.SphereGeometry(42,32,16),new T.MeshBasicMaterial({color:0xffffff}));
+     l.scale.y=.3;l.position.set(-95,150,-95);window.egg=[g,y,l];sc.add(g,y,l)}
+    {const k=Math.max(0,Math.min(1,(q*3.55-EGG)/.22)),b=k<=0?0:1+.35*Math.sin(k*Math.PI)*(1-k*.4)-.0;egg[0].visible=egg[1].visible=egg[2].visible=k>0;egg[0].material.opacity=k;egg[1].position.set(40,45,20);egg[1].scale.set(b||.01,.45*(b||.01),b||.01)}
+    fr([0,2500-q*q*(3-2*q)*550,0],[0,0,0])`.replace('EGG', process.env.EGG || 2.3), 3],
 };
 const Q = {gfx: 'hi', cam: 'chase', assist: 'off', track: 'spielberg', level: 60, laps: 5};
 const shots = {
