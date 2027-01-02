@@ -155,7 +155,7 @@ def music():
                 q = clock(.24)
                 hit = sum(np.exp(-np.maximum(q-d, 0)*85)*(q > d) for d in (0, .011, .022))+.35*np.exp(-15*q)
                 put(kit, beat, .5*noise(q, 900, 7000)*hit*fade(q, .002), 0)
-    for k in (0, rise, lift):               # rising noise and snare roll into each drop, then a crash
+    for k in dict.fromkeys((0, rise, lift)):               # rising noise and snare roll into each drop, then a crash
         q = clock(bar*1.5)
         put(kit, grid(k)-bar*1.5, noise(q, 1500, 9000)*(q/q[-1])**2.4*.34*fade(q, .01, .02))
         for s in range(16):
